@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        contract: [contract.py, contract_deploy.py, contract_testnet_deploy.py]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Deploy files match contract.py
+        run: python3 tools/make_deploy.py --check
+      - name: Full suite on ${{ matrix.contract }}
+        env:
+          LB_CONTRACT: ${{ github.workspace }}/${{ matrix.contract }}
+        run: python3 -m unittest discover -s tests
+
+  mutants:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Break the contract on purpose
+        run: python3 tests/mutation_check.py
