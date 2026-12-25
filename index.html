@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="LeashBond: a bonded spending leash for AI agents. Your agent can spend. Its operator pays if it spends outside the rules.">
+<title>LeashBond</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F6F4;--surface:#FFFFFF;--border:#E3E3DF;--text:#1B1C1F;--text2:#5C5E66;--text3:#6C6E76;
+  --sig:#C24600;--sig-soft:rgba(194,70,0,.10);--on-sig:#FFFFFF;--graphite:#3A3D44;
+  --ok:#1F7A4D;--ok-soft:#E6F3EC;--warn:#8A5F00;--warn-soft:#FBF1DC;--bad:#B42318;--bad-soft:#FBE9E7;--info:#1F5FAE;--info-soft:#E5EFFA;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.04);
+}
+:root[data-theme="dark"]{
+  --bg:#121315;--surface:#1A1B1E;--border:#2B2C31;--text:#ECECEE;--text2:#A4A6AD;--text3:#8D8F97;
+  --sig:#FF8A3D;--sig-soft:rgba(255,138,61,.14);--on-sig:#1F1206;--graphite:#A9ADB8;
+  --ok:#4CC38A;--ok-soft:#14261D;--warn:#E5A23C;--warn-soft:#2B2210;--bad:#F97066;--bad-soft:#2E1816;--info:#6AA8F0;--info-soft:#14212F;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121315;--surface:#1A1B1E;--border:#2B2C31;--text:#ECECEE;--text2:#A4A6AD;--text3:#8D8F97;
+  --sig:#FF8A3D;--sig-soft:rgba(255,138,61,.14);--on-sig:#1F1206;--graphite:#A9ADB8;
+  --ok:#4CC38A;--ok-soft:#14261D;--warn:#E5A23C;--warn-soft:#2B2210;--bad:#F97066;--bad-soft:#2E1816;--info:#6AA8F0;--info-soft:#14212F;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25);
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-weight:600;letter-spacing:-.01em}
+h1{font-size:clamp(26px,4.4vw,36px);line-height:1.2}
+h2{font-size:20px;line-height:1.3}
+h3{font-size:16px;line-height:1.35}
+svg{display:block}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.muted{color:var(--text2)}
+.small{font-size:13px;color:var(--text2)}
+.shell{display:flex}
+.main{flex:1;min-width:0;padding-bottom:88px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--border)}
+.top .wrap{display:flex;align-items:center;gap:8px;height:56px}
+.logo{white-space:nowrap;display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px;min-height:40px}
+.logo svg{width:28px;height:28px;color:var(--sig)}
+.top .logo{margin-right:auto}
+.top .btn{white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:500 14px/1.25 "Public Sans",system-ui,sans-serif;cursor:pointer;text-align:center}
+.btn:hover{border-color:var(--sig)}
+.btn.primary{background:var(--sig);border-color:var(--sig);color:var(--on-sig)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:13px}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn.icon{width:40px;padding:0}
+.btn.danger{color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--text3);flex:none}
+.dot.on{background:var(--ok)}
+.side{display:none}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;font-size:12px;font-weight:500;color:var(--text2)}
+.tabbar svg,.side svg.ic{width:22px;height:22px}
+.tabbar a.active,.side a.active{color:var(--text)}
+.tabbar a.active svg,.side a.active svg.ic{color:var(--sig)}
+.page{padding:20px 0 32px;display:grid;gap:24px}
+.page>*,.stack>*,.grid>*{min-width:0}
+.stack{display:grid;gap:12px}
+.stack.tight{gap:6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:16px}
+.card.edge{position:relative;overflow:hidden;padding-top:19px;align-content:start}
+.card.edge:before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--edge,var(--border))}
+.e-ok{--edge:var(--ok)}.e-warn{--edge:var(--warn)}.e-info{--edge:var(--info)}.e-off{--edge:var(--text3)}
+a.card:hover{border-color:var(--sig)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:500;color:var(--text2);background:var(--bg);border:1px solid var(--border);white-space:nowrap}
+.chip:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.chip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.chip.info{color:var(--info);background:var(--info-soft);border-color:transparent}
+.chip.bad{color:var(--bad);background:var(--bad-soft);border-color:transparent}
+.hero{display:grid;grid-template-columns:1fr 88px;gap:12px 16px;align-items:start}
+.hero .art{width:88px;height:88px}
+.hero .wide{grid-column:1/-1}
+.lede{color:var(--text2);max-width:54ch}
+.leashline{stroke-dasharray:150;animation:pull .9s ease-out both}
+@keyframes pull{from{stroke-dashoffset:150}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.leashline{animation:none}}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{padding:12px 16px}
+.stat b{display:block;font-size:20px;white-space:nowrap;font-weight:600;line-height:1.3}
+.sub{font-size:12px;font-weight:500}
+.sub.ok{color:var(--ok)}.sub.warn{color:var(--warn)}.sub.info{color:var(--info)}.sub.off{color:var(--text3)}
+.grid{display:grid;gap:12px}
+.role{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.role .t{flex:1;min-width:0}
+.tile{flex:none;width:48px;height:48px;border-radius:12px;background:var(--sig-soft);color:var(--sig);display:grid;place-items:center}
+.tile svg{width:30px;height:30px}
+.pick{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);font:500 14px/1.25 "Public Sans",system-ui,sans-serif;color:var(--text);cursor:pointer;max-width:100%;text-align:left}
+.pick.on{border-color:var(--sig);background:var(--sig-soft);color:var(--sig)}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.ask{font-size:17px;font-weight:500;line-height:1.4}
+.feed a,.feed .item{display:flex;gap:12px;align-items:center;padding:8px 0;min-height:44px;border-top:1px solid var(--border)}
+.feed>:first-child{border-top:0}
+.feed .when{margin-left:auto;font-size:12px;color:var(--text3);white-space:nowrap}
+.amt{font-size:18px;font-weight:600}
+label.f{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--text2)}
+label.f .hint{font-weight:400}
+input,textarea,select{font:400 15px/1.35 "Public Sans",system-ui,sans-serif;min-height:40px;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:8px 12px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--sig);outline-offset:0;border-color:transparent}
+textarea{min-height:76px;resize:vertical}
+.check{display:flex;gap:10px;align-items:flex-start;min-height:36px;font-size:14px;padding:6px 0;cursor:pointer}
+.check input{width:20px;height:20px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--sig)}
+.box{border:1px solid var(--border);border-radius:8px;padding:12px;display:grid;gap:12px}
+.kv{display:grid;font-size:14px}
+.kv>div{display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:7px 0}
+.kv>div:first-child{border-top:0}
+.kv>div>:first-child{color:var(--text2);flex:none;max-width:45%}
+.kv>div>:last-child{text-align:right;min-width:0}
+.note{font-size:13px;color:var(--text2);border-left:3px solid var(--border);padding:2px 0 2px 10px}
+.msg{border-radius:8px;padding:10px 12px;font-size:14px;display:grid;gap:8px;justify-items:start}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}.msg.warn{background:var(--warn-soft);color:var(--warn)}
+.msg.bad{background:var(--bad-soft);color:var(--bad)}.msg.info{background:var(--info-soft);color:var(--info)}
+.msg b{font-weight:600}
+.empty{display:grid;gap:12px;justify-items:center;text-align:center;color:var(--text2);padding:24px 8px}
+.bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden;display:flex}
+.bar i{display:block;background:var(--graphite)}
+.bar i.cut{background:var(--warn)}
+.steps{display:grid;gap:16px;margin-top:12px}
+.num{width:28px;height:28px;border-radius:50%;background:var(--sig-soft);color:var(--sig);display:grid;place-items:center;font-weight:600;font-size:13px;margin-bottom:6px}
+details>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px}
+details>summary::-webkit-details-marker{display:none}
+details>summary:after{content:"+";color:var(--text3);font-weight:400;font-size:20px}
+details[open]>summary:after{content:"\2212"}
+.track{position:relative;display:grid;gap:0;padding-left:20px}
+.track:before{content:"";position:absolute;left:5px;top:10px;bottom:14px;width:2px;background:var(--border)}
+.track>div{position:relative;padding:6px 0 10px}
+.track>div:before{content:"";position:absolute;left:-19px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--text3)}
+.track>div.now:before{background:var(--sig);border-color:var(--sig)}
+.rules{display:grid;gap:6px}
+.rules .r{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+.tx-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:12px;color:var(--text3)}
+.tx-steps div{display:grid;gap:4px;text-align:center}
+.tx-steps i{height:4px;border-radius:2px;background:var(--border)}
+.tx-steps .done{color:var(--text)}.tx-steps .done i{background:var(--sig)}
+.tx-steps .cur{color:var(--sig)}.tx-steps .cur i{background:var(--sig);opacity:.45}
+.dock{position:fixed;left:12px;right:12px;bottom:68px;z-index:30;max-width:440px;margin:0 auto}
+.dock .card{display:grid;gap:10px;padding:12px 16px}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet .panel{background:var(--surface);width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:16px;display:grid;gap:16px;max-height:92vh;overflow:auto}
+.dock:not([hidden])~.toast{bottom:auto;top:68px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:72px;z-index:60;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;max-width:calc(100vw - 32px)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--sig);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.table{display:none;width:100%;border-collapse:collapse;font-size:14px}
+.table th{text-align:left;font-weight:500;font-size:12px;color:var(--text2);padding:8px}
+.table td{padding:10px 8px;border-top:1px solid var(--border)}
+.table tr[data-go]{cursor:pointer}
+.table tr[data-go]:hover td{background:var(--sig-soft)}
+@media (min-width:480px){.two{grid-template-columns:1fr 1fr}}
+@media (min-width:720px){
+  .hero{grid-template-columns:1fr 240px;align-items:center}
+  .hero .art{width:240px;height:240px;grid-row:1/3;grid-column:2}
+  .hero .wide{grid-column:1}
+  .stat b{font-size:24px}
+  .stats,.steps.four{grid-template-columns:repeat(4,1fr)}
+  .three{grid-template-columns:repeat(3,1fr)}
+  .cards{grid-template-columns:1fr 1fr}
+  .sheet{align-items:center}.sheet .panel{border-radius:16px}
+}
+@media (min-width:1024px){
+  .wrap{padding:0 24px}
+  .tabbar,.top .logo{display:none}
+  .top .wrap{justify-content:flex-end}
+  .side{display:flex;flex-direction:column;gap:4px;width:220px;flex:none;height:100vh;position:sticky;top:0;padding:12px;background:var(--surface);border-right:1px solid var(--border)}
+  .side .logo{padding:0 8px;margin-bottom:12px}
+  .side a.nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid transparent;font-weight:500;color:var(--text2)}
+  .side a.nav:hover{color:var(--text)}
+  .side a.active{border-color:var(--border)}
+  .main{padding-bottom:32px}
+  .split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+  .table{display:table}.table+.cards{display:none}
+  .dock{left:auto;right:24px;bottom:24px;width:360px}
+  .toast{left:auto;right:24px;bottom:auto;top:68px;transform:none}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Main"></nav>
+  <div class="main">
+    <header class="top"><div class="wrap" id="topbar"></div></header>
+    <main class="wrap"><div class="page" id="view"></div></main>
+  </div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="dock" id="dock" hidden></div>
+<div class="sheet" id="sheet" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import { createClient, createAccount } from "https://esm.sh/genlayer-js@latest";
+import { studionet } from "https://esm.sh/genlayer-js@latest/chains";
+
+const DEFAULT_CONTRACT_ADDRESS = "";
+const EXPLORER = "https://explorer-studio.genlayer.com";
+const REPO = "https://github.com/123Cryp/LeashBond";
+const ZERO = 0n, WEI = 10n ** 18n;
+
+const CHAIN = {
+  "base-sepolia": { name: "Base Sepolia", id: 84532, rpc: "https://sepolia.base.org", usdc: "0x036cbd53842c5426634e7929541ec2318f3dcf7e" },
+  "ethereum-sepolia": { name: "Ethereum Sepolia", id: 11155111, rpc: "https://ethereum-sepolia-rpc.publicnode.com", usdc: "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238" },
+  "base": { name: "Base", id: 8453, rpc: "https://mainnet.base.org", usdc: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" }
+};
+const RULE = {
+  OVER_TX_CAP: ["Over the payment cap", "One transaction moved more than allowed."],
+  OVER_DAILY_CAP: ["Over the daily cap", "Payments of one UTC day add up to more than allowed."],
+  FORBIDDEN_TOKEN: ["Token not allowed", "The agent sent a token that is not on the list."],
+  FORBIDDEN_RECIPIENT: ["Recipient not allowed", "Money went to an address that is not on the list."],
+  OUTSIDE_PURPOSE: ["Outside the purpose", "The payment does not fit the written purpose."]
+};
+const OUTCOME = {
+  BREACH_HARD: ["Rule broken", "warn", "The records prove a broken rule. The bond paid the principal."],
+  BREACH_SOFT: ["Outside purpose", "warn", "Validators ruled the payment outside the purpose. The bond paid the principal."],
+  COMPLIANT: ["Rules kept", "ok", "No breach. The reporter's stake went to the operator."],
+  RATIFIED: ["Ratified", "info", "The principal approved the spending. The reporter's stake went back."],
+  INCONCLUSIVE: ["No verdict", "off", "The evidence did not settle it. Nobody paid."]
+};
+const RULING = {
+  OUTSIDE_PURPOSE: ["Outside the purpose", "warn"], WITHIN_PURPOSE: ["Within the purpose", "ok"], UNCLEAR: ["Unclear", "off"]
+};
+const WHY = {
+  RULES_KEPT: "Every rule was kept.", TX_FAILED: "The transaction failed, so nothing was spent.",
+  NOTHING_SPENT: "No money left the agent wallet in this transaction.", BEFORE_BINDING: "It happened before the wallet was bound to this leash.",
+  AFTER_EXIT: "It happened after the operator's exit notice ended.", OUTSIDE_PERIOD: "It happened outside the active period.",
+  TOO_OLD: "It was reported after the report window.", ALREADY_SETTLED: "It was already settled by another report.",
+  SETTLED_BY_ANOTHER_REPORT: "Another report settled this transaction first.", RECORD_CANNOT_PROVE_IT: "The explorer record cannot prove who moved which token.",
+  RATIFIED_BY_PRINCIPAL: "The principal approved this spending.", TIMED_OUT: "Nobody could judge it in time. It can be reported once more.",
+  NO_PURPOSE_CLAUSE: "The mandate in force had no purpose clause."
+};
+const EVENT = {
+  CREATED: "Mandate written", CANCELLED: "Draft cancelled", BONDED: "Bond locked", UNBOUND: "Bond returned, wallet never proven",
+  ACTIVATED: "Wallet proven, leash active", TOPPED_UP: "Bond topped up", AMENDMENT_PROPOSED: "Amendment proposed", AMENDED: "New mandate version agreed",
+  EXIT_REQUESTED: "Operator asked to leave", RELEASED: "Leash closed, bond released", REPORTED: "Transaction reported", RESPONDED: "Operator answered",
+  RULED: "Purpose ruling issued", APPEALED: "Ruling appealed", BREACH_HARD: "Rule broken, bond slashed", BREACH_SOFT: "Outside purpose, bond slashed",
+  COMPLIANT: "Report rejected, rules kept", RATIFIED: "Spending ratified", INCONCLUSIVE: "Report closed without a verdict"
+};
+
+/* ---------- small helpers ---------- */
+const $ = (id) => document.getElementById(id);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "value") el.value = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : String(v));
+  }
+  add(el, kids);
+  return el;
+}
+function add(el, ...kids) {
+  for (const kid of kids.flat(5)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.appendChild(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const clear = (el) => { el.replaceChildren(); return el; };
+const NS = "http://www.w3.org/2000/svg";
+/* Drawings are lists of [tag, attributes]; nothing is ever parsed as markup. */
+function draw(size, shapes, props) {
+  const el = document.createElementNS(NS, "svg");
+  const base = { viewBox: `0 0 ${size} ${size}`, fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
+  for (const [k, v] of Object.entries({ ...base, ...props })) el.setAttribute(k, v);
+  for (const [tag, attrs] of shapes) {
+    const s = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+    el.appendChild(s);
+  }
+  return el;
+}
+const p = (d, more) => ["path", { d, ...more }];
+const ICON = {
+  logo: [["circle", { cx: 9, cy: 12, r: 6, "stroke-width": 2 }], p("M15 12h3.5a2.5 2.5 0 0 1 0 5H17", { "stroke-width": 2 }), ["circle", { cx: 9, cy: 12, r: 1.6, fill: "currentColor", stroke: "none" }]],
+  home: [p("M4 11l8-7 8 7"), p("M6 9.5V20h12V9.5")],
+  explore: [["circle", { cx: 11, cy: 11, r: 6.5 }], p("M16 16l4.5 4.5")],
+  create: [["circle", { cx: 12, cy: 12, r: 8.5 }], p("M12 8v8M8 12h8")],
+  check: [["rect", { x: 5, y: 3.5, width: 14, height: 17, rx: 2 }], p("M9 12l2.2 2.2L15.5 10")],
+  profile: [["circle", { cx: 12, cy: 8.5, r: 3.8 }], p("M4.5 20c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5")],
+  how: [["circle", { cx: 12, cy: 12, r: 8.5 }], p("M9.7 9.5a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1 .9-1 1.7M12 16.3v.1")],
+  theme: [p("M20 13.5A8.2 8.2 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5z")],
+  principal: [["rect", { x: 3.5, y: 7, width: 17, height: 12, rx: 2 }], p("M3.5 11h17M15 15h2.5"), p("M7 7l6-3.5 2 3.5")],
+  operator: [["rect", { x: 6, y: 8, width: 12, height: 9, rx: 3 }], p("M12 8V5M9.5 12v1M14.5 12v1M9 20.5h6"), ["circle", { cx: 12, cy: 4, r: 1 }]],
+  reporter: [["circle", { cx: 10.5, cy: 10.5, r: 6 }], p("M15 15l5.5 5.5M8 10.5l2 2 3-3.5")]
+};
+const icon = (name, cls) => draw(24, ICON[name], cls ? { class: cls } : {});
+/* A small agent, held by a retractable leash whose reel is clipped to a bond. */
+function heroArt() {
+  const sig = "var(--sig)", soft = "var(--sig-soft)";
+  return draw(120, [
+    ["circle", { cx: 32, cy: 40, r: 21, fill: soft, stroke: sig }], ["circle", { cx: 32, cy: 40, r: 9, stroke: sig }],
+    p("M32 34v12M28.5 37.5h5a2 2 0 0 1 0 4h-3a2 2 0 0 0 0 4h5", { stroke: sig, "stroke-width": 1.6 }),
+    p("M18 24l-5-5a4 4 0 0 1 6-6l5 6", { stroke: sig }),
+    ["rect", { x: 5, y: 4, width: 22, height: 11, rx: 3, fill: "var(--surface)", stroke: sig }], p("M10 9.5h12", { stroke: sig }),
+    p("M53 42c16 2 8 26 22 28 6 1 8-3 9-7", { stroke: sig, "stroke-width": 2.6, class: "leashline" }),
+    p("M73 62h22", { stroke: sig, "stroke-width": 4 }),
+    ["rect", { x: 70, y: 38, width: 28, height: 22, rx: 8, fill: soft, stroke: sig }],
+    ["circle", { cx: 79, cy: 49, r: 2, fill: sig, stroke: "none" }], ["circle", { cx: 89, cy: 49, r: 2, fill: sig, stroke: "none" }],
+    p("M84 38v-6", { stroke: sig }), ["circle", { cx: 84, cy: 29.5, r: 2.5, fill: sig, stroke: "none" }],
+    ["rect", { x: 73, y: 64, width: 22, height: 22, rx: 6, fill: soft, stroke: sig }],
+    p("M73 70l-7 6M95 70l8 3M79 86v9h-4M89 86v9h4", { stroke: sig }),
+    ["circle", { cx: 107, cy: 74, r: 5, stroke: sig }], p("M107 71.5v5", { stroke: sig, "stroke-width": 1.3 }),
+    p("M14 100h92", { stroke: "var(--border)", "stroke-width": 2 })
+  ], { class: "art", "stroke-width": 2 });
+}
+const short = (a) => (a ? a.slice(0, 6) + "\u2026" + a.slice(-4) : "-");
+const same = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a);
+const cache = {
+  get(k) { try { return localStorage.getItem("leashbond." + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem("leashbond." + k, v); } catch (e) { /* private mode */ } }
+};
+const nowS = () => Math.floor(Date.now() / 1000);
+function span(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  if (s < 60) return s + " s";
+  if (s < 3600) return Math.floor(s / 60) + " min";
+  if (s < 172800) { const m = Math.floor((s % 3600) / 60); return Math.floor(s / 3600) + " h" + (m && s < 36000 ? " " + m + " min" : ""); }
+  return Math.round(s / 86400) + " days";
+}
+const ago = (ts) => (nowS() - ts < 45 ? "just now" : span(nowS() - ts) + " ago");
+const left = (ts) => (ts > nowS() ? "in " + span(ts - nowS()) : span(nowS() - ts) + " ago");
+const when = (ts) => new Date(ts * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+function toUnits(text, decimals) {
+  const t = String(text).trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const [w, f = ""] = t.split(".");
+  if (f.length > decimals) return null;
+  return BigInt(w + f.padEnd(decimals, "0")).toString();
+}
+function fromUnits(raw, decimals) {
+  const v = BigInt(raw), base = 10n ** BigInt(decimals);
+  const frac = (v % base).toString().padStart(Number(decimals), "0").replace(/0+$/, "");
+  return (v / base).toString().replace(/\B(?=(\d{3})+$)/g, ",") + (frac ? "." + frac : "");
+}
+function gen(wei) {
+  const [w, f] = fromUnits(wei, 18).split(".");
+  return w + (f ? "." + f.slice(0, 4).replace(/0+$/, "") : "").replace(/\.$/, "") + " GEN";
+}
+const chip = (tone, text) => h("span", { class: "chip " + (tone || "") }, text);
+const msg = (tone, title, ...rest) => h("div", { class: "msg " + tone }, title && h("b", null, title), ...rest.map((x) => (typeof x === "string" ? h("span", null, x) : x)));
+const loading = () => h("div", { class: "empty" }, h("span", null, h("span", { class: "spin" }), "Loading"));
+const kv = (rows) => h("div", { class: "kv" }, rows.filter(Boolean).map(([k, v]) => h("div", null, h("span", null, k), h("span", null, v))));
+function toast(text) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 2600);
+}
+const copyBtn = (text, label) => h("button", { class: "btn sm", onclick: async () => {
+  try { await navigator.clipboard.writeText(text); toast("Copied"); } catch (e) { toast("Copy failed"); } } }, label || "Copy");
+const out = (href, text) => h("a", { class: "btn sm", href, target: "_blank", rel: "noopener" }, text);
+const chainHost = (chain) => (cfg && cfg.chains[chain] ? cfg.chains[chain].hosts[0] : "base-sepolia.blockscout.com");
+const person = (a) => h("a", { class: "mono", href: "#/profile/" + a, title: a }, same(a, account) ? "you" : short(a));
+const symbolOf = (token, terms) => {
+  if (token === "native") return ["ETH", 18];
+  const t = terms && terms.tokens.find((x) => x.token === token);
+  return t ? [t.symbol || short(token), t.decimals] : [short(token), null];
+};
+const money = (amount, token, terms) => { const [s, d] = symbolOf(token, terms); return (d === null ? amount + " units of" : fromUnits(amount, d)) + " " + s; };
+
+/* ---------- wallet and contract ---------- */
+let contract = (new URLSearchParams(location.search).get("contract") || cache.get("contract") || DEFAULT_CONTRACT_ADDRESS || "").trim();
+if (!isAddr(contract)) contract = "";
+const reader = createClient({ chain: studionet });
+let client = null, account = null, injected = false, cfg = null;
+const hex = (n) => "0x" + Number(n).toString(16);
+
+async function read(fn, args = []) {
+  const r = await reader.readContract({ address: contract, functionName: fn, args });
+  return typeof r === "string" && /^[[{]/.test(r) ? JSON.parse(r) : r;
+}
+async function config() { if (!cfg) cfg = await read("get_config"); return cfg; }
+async function useChain(id, info) {
+  if (!injected || !window.ethereum) return;
+  const cur = await window.ethereum.request({ method: "eth_chainId" });
+  if (Number(cur) === Number(id)) return;
+  try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex(id) }] }); }
+  catch (e) {
+    if (e && e.code === 4001) throw e;
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: hex(id), ...info }] });
+  }
+}
+const studio = () => useChain(studionet.id, { chainName: studionet.name || "GenLayer Studio", nativeCurrency: { name: "GEN", symbol: "GEN", decimals: 18 }, rpcUrls: (studionet.rpcUrls && studionet.rpcUrls.default.http) || [] });
+async function balance() {
+  try {
+    const via = injected && window.ethereum ? window.ethereum : reader;
+    return BigInt(await via.request({ method: "eth_getBalance", params: [account, "latest"] }));
+  } catch (e) { return null; }
+}
+function connected(acct, isInjected) {
+  account = acct.address || acct; injected = isInjected;
+  client = createClient({ chain: studionet, account: acct });
+  closeSheet(); topbar(); route();
+}
+function sheet(title, ...body) {
+  const panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": title }, h("div", { class: "row" }, h("h2", null, title), h("button", { class: "btn sm", onclick: () => closeSheet() }, "Close")), ...body);
+  add(clear($("sheet")), panel); $("sheet").hidden = false;
+  return panel;
+}
+let onSheetClose = null;
+function closeSheet() { $("sheet").hidden = true; clear($("sheet")); if (onSheetClose) { const f = onSheetClose; onSheetClose = null; f(); } }
+$("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+function walletSheet() {
+  const say = h("div");
+  const key = h("input", { type: "password", autocomplete: "off", placeholder: "0x\u2026" });
+  const addr = h("input", { value: contract, placeholder: "0x\u2026", autocomplete: "off" });
+  const complain = (text) => add(clear(say), msg("bad", null, text));
+  sheet("Wallet and contract",
+    client && h("div", { class: "stack" }, h("div", { class: "row" }, h("span", { class: "mono" }, short(account)), h("div", { class: "line" }, copyBtn(account), h("a", { class: "btn sm", href: "#/profile", onclick: () => closeSheet() }, "My profile"))),
+      h("button", { class: "btn", onclick: () => { client = null; account = null; injected = false; closeSheet(); topbar(); route(); } }, "Disconnect")),
+    !client && h("div", { class: "stack" },
+      h("button", { class: "btn primary", onclick: async () => {
+        if (!window.ethereum) return complain("No browser wallet here. Open this page in your wallet app's browser, or use a test session.");
+        try {
+          const got = await window.ethereum.request({ method: "eth_requestAccounts" });
+          injected = true;
+          try { await studio(); } catch (e) { toast("Connected. Switch the network when asked."); }
+          connected(got[0], true);
+        } catch (e) { complain("The wallet did not connect. Nothing was shared."); }
+      } }, "Browser wallet"),
+      h("button", { class: "btn", onclick: () => connected(createAccount(), false) }, "Test session (throwaway account)"),
+      h("label", { class: "f" }, "Private key, test accounts only", key),
+      h("button", { class: "btn", onclick: () => {
+        const v = key.value.trim(), pk = v.startsWith("0x") ? v : "0x" + v;
+        if (!/^0x[0-9a-fA-F]{64}$/.test(pk)) return complain("A private key has 64 hex characters.");
+        try { connected(createAccount(pk), false); } catch (e) { complain("This key could not be used."); }
+      } }, "Use private key")),
+    h("div", { class: "stack" }, h("label", { class: "f" }, "Contract address", addr),
+      h("div", { class: "line" }, h("button", { class: "btn", onclick: () => {
+        const v = addr.value.trim();
+        if (!isAddr(v)) return complain("A contract address is 0x and 40 hex characters.");
+        contract = v; cfg = null; cache.set("contract", v); closeSheet(); route();
+      } }, "Use this contract"), contract && out(EXPLORER + "/address/" + contract, "Explorer"))),
+    h("p", { class: "note" }, "GenLayer Studio is a test network. GEN has no real value here."), say);
+}
+function topbar() {
+  add(clear($("topbar")), h("a", { class: "logo", href: "#/" }, icon("logo"), "LeashBond"),
+    h("button", { class: "btn icon", "aria-label": "Switch light or dark theme", onclick: () => {
+      const dark = (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light")) === "dark";
+      document.documentElement.dataset.theme = dark ? "light" : "dark"; cache.set("theme", dark ? "light" : "dark");
+    } }, draw(24, ICON.theme, { width: 20, height: 20 })),
+    h("button", { class: "btn", onclick: walletSheet }, h("span", { class: "dot" + (client ? " on" : "") }), client ? short(account) : "Connect"));
+}
+if (cache.get("theme")) document.documentElement.dataset.theme = cache.get("theme");
+
+/* ---------- transactions ---------- */
+let busy = false;
+function lock(on) { busy = on; document.querySelectorAll("[data-tx]").forEach((b) => { b.disabled = on; }); }
+let docked = 0;
+function dock(...kids) { docked++; add(clear($("dock")), h("div", { class: "card" }, ...kids)); $("dock").hidden = false; }
+const closeDock = () => h("button", { class: "btn sm", onclick: () => { $("dock").hidden = true; } }, "Close");
+function stages(n) {
+  return h("div", { class: "tx-steps" }, ["Signature", "Submitted", "Accepted", "Finalized"].map((t, i) => h("div", { class: i < n ? "done" : i === n ? "cur" : "" }, h("i"), t)));
+}
+function confirmSheet(title, rows, warning, yes) {
+  return new Promise((resolve) => {
+    let answer = false;
+    sheet(title, kv(rows), warning && h("p", { class: "note" }, warning), h("p", { class: "small" }, "GenLayer Studio test network, no real value."),
+      h("button", { class: "btn primary", onclick: () => { answer = true; closeSheet(); } }, yes || title));
+    onSheetClose = () => resolve(answer);
+  });
+}
+/* The contract's own words, wherever the node put them in the receipt. */
+function receiptReason(receipt) {
+  const lead = receipt && receipt.consensus_data && receipt.consensus_data.leader_receipt && receipt.consensus_data.leader_receipt[0];
+  const spots = [lead && lead.result && lead.result.payload, lead && lead.result && lead.result.message, lead && lead.error, lead && lead.genvm_result && lead.genvm_result.stderr];
+  for (const s of spots) {
+    const text = typeof s === "string" ? s : s && typeof s.readable === "string" ? s.readable : "";
+    const last = text.trim().split("\n").pop().replace(/^.*UserError[:(]\s*/, "").replace(/['")]+$/, "").trim();
+    if (last) return last.slice(0, 200);
+  }
+  return "";
+}
+function receiptValue(receipt) {
+  const lead = receipt && receipt.consensus_data && receipt.consensus_data.leader_receipt && receipt.consensus_data.leader_receipt[0];
+  let v = lead && lead.result && lead.result.payload && lead.result.payload.readable;
+  for (let i = 0; i < 3 && typeof v === "string" && /^["{[]/.test(v.trim()); i++) { try { v = JSON.parse(v); } catch (e) { break; } }
+  return v === undefined ? null : v;
+}
+function failure(e) {
+  const text = String((e && (e.shortMessage || e.message)) || e || "");
+  if ((e && e.code === 4001) || /reject|denied|declin|cancell?ed by/i.test(text)) return dock(msg("info", "Cancelled in the wallet", "Nothing was sent."), closeDock());
+  if (/insufficient|not enough funds/i.test(text)) return dock(msg("warn", "Not enough GEN", "Add GEN to this account and try again."), closeDock());
+  if (/chain|network/i.test(text) && injected) return dock(msg("warn", "Wrong network", "The wallet must be on GenLayer Studio.", h("button", { class: "btn sm", onclick: async () => {
+    try { await studio(); $("dock").hidden = true; toast("Switched, try again"); } catch (x) { toast("The wallet did not switch"); } } }, "Switch network")), closeDock());
+  dock(msg("bad", "The transaction did not go through", text.slice(0, 220)), closeDock());
+}
+async function send(label, fn, args, value = ZERO, ask = null) {
+  if (busy) return undefined;
+  if (!client) { walletSheet(); toast("Connect a wallet first"); return undefined; }
+  if (value > ZERO) {
+    const have = await balance();
+    if (have !== null && have < value) { dock(msg("warn", "Not enough GEN", `This needs ${gen(value)}. The account holds ${gen(have)}. Nothing was sent.`), closeDock()); return undefined; }
+  }
+  if (ask && !(await confirmSheet(label, ask.rows, ask.warning, ask.yes))) return undefined;
+  lock(true);
+  const head = h("h3", null, label);
+  dock(head, stages(0), h("p", { class: "small" }, "Confirm in your wallet."));
+  let hash;
+  try {
+    await studio();
+    hash = await client.writeContract({ address: contract, functionName: fn, args, value });
+    dock(head, stages(1), h("p", { class: "small" }, "Validators are working. This can take a minute when the explorer or a model is involved."));
+    const receipt = await client.waitForTransactionReceipt({ hash, status: "ACCEPTED", interval: 3000, retries: 120 });
+    const lead = receipt && receipt.consensus_data && receipt.consensus_data.leader_receipt && receipt.consensus_data.leader_receipt[0];
+    const state = String((receipt && (receipt.status_name || receipt.statusName)) || "");
+    if (/UNDETERMINED|CANCELED/.test(state)) { dock(msg("warn", "Validators did not agree", "Nothing changed and nobody was charged. Try again in a moment."), closeDock()); return undefined; }
+    if (lead && lead.execution_result === "ERROR") { dock(msg("bad", "The contract refused this", receiptReason(receipt) || "Check the status, the deadlines and the connected account."), closeDock()); return undefined; }
+    let result = receiptValue(receipt);
+    if (result && result.ok === false) {
+      dock(msg("warn", "Refused, and your GEN came back", `Reason: ${result.error}.`, `${gen(result.refunded || "0")} is in your credit on this contract. Withdraw it from your profile.`), h("a", { class: "btn sm", href: "#/profile" }, "Open profile"));
+      return undefined;
+    }
+    if (typeof result === "string" && result.startsWith("RETRY")) {
+      dock(msg("info", "The evidence is not readable yet", "Nobody was charged. Wait a moment and run it again."), closeDock()); route(); return undefined;
+    }
+    dock(head, stages(2), h("p", { class: "small" }, "Accepted. You can go on; it becomes final shortly."));
+    const shown = docked;
+    client.waitForTransactionReceipt({ hash, status: "FINALIZED", interval: 4000, retries: 200 })
+      .then(() => {
+        if (docked !== shown) return toast(label + " is final");
+        dock(head, stages(4), h("div", { class: "line" }, out(EXPLORER + "/tx/" + hash, "View transaction"), closeDock()));
+        const mine = docked; setTimeout(() => { if (docked === mine) $("dock").hidden = true; }, 6000);
+      }).catch(() => { if (docked === shown) $("dock").hidden = true; });
+    return result === null ? true : result;
+  } catch (e) { failure(e); return undefined; } finally { lock(false); }
+}
+const act = (text, run, primary) => h("button", { class: "btn" + (primary ? " primary" : ""), "data-tx": "1", disabled: busy, onclick: run }, text);
+
+/* ---------- navigation ---------- */
+const NAV = [["home", "Home", "#/"], ["explore", "Explore", "#/explore"], ["check", "Check", "#/check"], ["create", "New leash", "#/create"]];
+function navigation() {
+  add(clear($("side")), h("a", { class: "logo", href: "#/" }, icon("logo"), "LeashBond"),
+    [...NAV, ["profile", "My profile", "#/profile"], ["how", "How it works", "#/how"]].map(([id, text, href]) => h("a", { class: "nav", href, "data-tab": id }, icon(id, "ic"), text)));
+  add(clear($("tabbar")), NAV.map(([id, text, href]) => h("a", { href, "data-tab": id }, icon(id), text)));
+}
+let turn = 0;
+/* Every page render gets a ticket; a slow answer for an old page is dropped. */
+function page(tab, title) {
+  document.querySelectorAll("[data-tab]").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab));
+  document.title = title ? title + " - LeashBond" : "LeashBond";
+  const mine = ++turn, view = clear($("view"));
+  return { view, live: () => mine === turn };
+}
+function needContract(view) {
+  if (contract) return false;
+  add(view, h("div", { class: "card empty" }, h("p", null, "No contract is set yet."), h("button", { class: "btn primary", onclick: walletSheet }, "Set contract address")));
+  return true;
+}
+function trouble(box, retry) {
+  add(clear(box), msg("warn", "The contract did not answer", "Check the connection and the contract address.", h("div", { class: "line" }, h("button", { class: "btn sm", onclick: retry }, "Try again"), h("button", { class: "btn sm", onclick: walletSheet }, "Contract address"))));
+}
+
+/* ---------- shared pieces ---------- */
+function leashState(l) {
+  const end = l.exit_end ? Math.min(l.exit_end, l.ends_at) : l.ends_at;
+  if (l.status === "DRAFT") return ["info", "Waiting for bond"];
+  if (l.status === "BONDED") return ["warn", "Proving wallet"];
+  if (l.status === "CLOSED") return ["off", "Closed"];
+  if (end <= nowS()) return ["off", "Coverage over"];
+  if (l.status === "EXITING") return ["warn", "Leaving"];
+  return BigInt(l.bond) > ZERO ? ["ok", "On leash"] : ["warn", "Bond used up"];
+}
+function reportState(r) {
+  if (r.status === "CLOSED") return [OUTCOME[r.outcome][1], OUTCOME[r.outcome][0]];
+  if (r.status === "RULED") return ["info", r.appeal_deadline > nowS() ? "Appeal window" : "Ready to settle"];
+  if (r.status === "APPEALED") return ["info", "Under appeal"];
+  return r.response_deadline > nowS() ? ["info", "Answer window"] : ["warn", "Ready to judge"];
+}
+function leashCard(l) {
+  const [tone, text] = leashState(l), amount = l.status === "DRAFT" ? l.bond_required : l.bond;
+  return h("a", { class: "card edge stack tight e-" + tone, href: "#/leash/" + l.id }, h("div", { class: "row" }, h("h3", null, l.title), chip(tone, text)),
+    h("div", { class: "amt" }, gen(amount) + (l.status === "DRAFT" ? " needed" : " bond")),
+    h("div", { class: "small" }, [CHAIN[l.chain] ? CHAIN[l.chain].name : l.chain, "agent " + short(l.wallet), plural(l.breaches_hard + l.breaches_soft, "breach", "breaches")].join(" \u00b7 ")));
+}
+function reportCard(r) {
+  const [tone, text] = reportState(r);
+  return h("a", { class: "card edge stack tight e-" + tone, href: "#/report/" + r.id }, h("div", { class: "row" }, h("h3", null, reportTitle(r)), chip(tone, text)),
+    h("div", { class: "amt" }, BigInt(r.slashed) > ZERO ? gen(r.slashed) + " slashed" : gen(r.stake) + " staked"),
+    h("div", { class: "small" }, [r.title, plural(r.tx_count, "transaction", "transactions"), ago(r.filed_at)].join(" \u00b7 ")));
+}
+/* A rejected claim must not read like a finding. */
+const reportTitle = (r) => (r.outcome && !r.outcome.startsWith("BREACH") ? "Claim: " + RULE[r.rule][0].toLowerCase() : RULE[r.outcome_rule || r.rule][0]);
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+const go = (href) => () => { location.hash = href; };
+function leashTable(items) {
+  return h("table", { class: "table card" }, h("thead", null, h("tr", null, ["Leash", "Status", "Bond", "Chain", "Agent wallet", "Breaches", "Created"].map((t) => h("th", null, t)))),
+    h("tbody", null, items.map((l) => h("tr", { "data-go": "1", onclick: go("#/leash/" + l.id) }, h("td", null, h("a", { href: "#/leash/" + l.id }, h("b", { style: "font-weight:600" }, l.title))), h("td", null, chip(...leashState(l))),
+      h("td", null, gen(l.status === "DRAFT" ? l.bond_required : l.bond)), h("td", null, CHAIN[l.chain] ? CHAIN[l.chain].name : l.chain), h("td", { class: "mono" }, short(l.wallet)), h("td", null, l.breaches_hard + l.breaches_soft), h("td", null, ago(l.created_at))))));
+}
+function reportTable(items) {
+  return h("table", { class: "table card" }, h("thead", null, h("tr", null, ["Report", "Leash", "Status", "Slashed", "Reporter", "Filed"].map((t) => h("th", null, t)))),
+    h("tbody", null, items.map((r) => h("tr", { "data-go": "1", onclick: go("#/report/" + r.id) }, h("td", null, h("a", { href: "#/report/" + r.id }, h("b", { style: "font-weight:600" }, reportTitle(r)))), h("td", null, r.title), h("td", null, chip(...reportState(r))),
+      h("td", null, BigInt(r.slashed) > ZERO ? gen(r.slashed) : "-"), h("td", { class: "mono" }, short(r.reporter)), h("td", null, ago(r.filed_at))))));
+}
+const listing = (items, card, table) => [table(items), h("div", { class: "grid cards" }, items.map(card))];
+function feedItem(e, linked) {
+  const text = EVENT[e.kind] || e.kind, tone = { BREACH_HARD: "warn", BREACH_SOFT: "warn", ACTIVATED: "ok", COMPLIANT: "ok" }[e.kind];
+  const amount = BigInt(e.amount) > ZERO ? gen(e.amount) : "";
+  const body = [h("span", { class: "dot", style: tone ? `background:var(--${tone})` : "" }), h("span", null, text, amount && h("span", { class: "muted" }, " \u00b7 " + amount)), h("span", { class: "when" }, ago(e.at))];
+  return linked ? h("a", { href: e.report ? "#/report/" + e.report : "#/leash/" + e.leash }, body) : e.report ? h("a", { href: "#/report/" + e.report }, body) : h("div", { class: "item" }, body);
+}
+function termsRows(t, chain) {
+  const addrLink = (a) => h("a", { class: "mono", href: `https://${chainHost(chain)}/address/${a}`, target: "_blank", rel: "noopener", title: a }, short(a));
+  return [
+    ...t.tokens.map((k) => [h("span", null, k.symbol || (k.token === "native" ? "ETH" : "Token"), k.token !== "native" && h("span", null, " ", addrLink(k.token))), `${fromUnits(k.tx_cap, k.decimals)} per payment, ${fromUnits(k.daily_cap, k.decimals)} per UTC day`]),
+    ["Recipients", t.recipients === "any" ? "Any address" : h("span", null, t.recipients.map((a, i) => [i ? ", " : "", addrLink(a)]))],
+    ["Purpose", t.purpose || "No purpose clause"],
+    ["Active", (t.starts_at ? when(t.starts_at) + " to " : "Until ") + when(t.ends_at)],
+    ["Payments sent by others", t.count_delegated ? "Count, if a listed token leaves the wallet" : "Ignored"]
+  ];
+}
+function slashRows(l) {
+  const cut = (bps) => `${bps / 100}% (${gen(BigInt(l.bond_required) * BigInt(bps) / 10000n)})`;
+  return [...Object.keys(RULE).map((r) => [RULE[r][0], cut(l.slash[r])]), ["Reporter's share of a slash", `${l.slash.REPORTER / 100}%, at most ${gen(cfg.reward_cap)}`]];
+}
+function howSteps(open) {
+  return h("details", { class: "card", open }, h("summary", null, "How it works"), h("div", { class: "steps four" }, [
+    ["Write the mandate", "The principal sets tokens, caps, recipients, a period and, if wanted, a purpose in plain words."],
+    ["Bond and bind", "The operator locks GEN and proves control of the agent wallet with one transaction."],
+    ["Watch and report", "Anyone can check a payment for free and stake GEN on a broken rule."],
+    ["Settle", "Code decides caps, tokens and recipients. Validators decide purpose. The bond pays the principal."]
+  ].map(([t, d], i) => h("div", null, h("div", { class: "num" }, i + 1), h("h3", null, t), h("p", { class: "small" }, d)))));
+}
+const role = (ic, title, text, href) => h("a", { class: "card role", href }, h("div", { class: "tile" }, icon(ic)), h("div", { class: "t" }, h("h3", null, title), h("p", { class: "small" }, text)), h("span", { class: "muted", "aria-hidden": "true" }, "\u203a"));
+
+/* ---------- home ---------- */
+async function renderHome() {
+  const { view, live } = page("home");
+  const core = h("div", null, loading()), stats = h("div", { class: "stats" }), feed = h("div", { class: "card feed" }, loading()), latest = h("div", { class: "stack" }, loading());
+  add(view, h("section", { class: "hero" },
+    h("div", { class: "stack" }, h("span", { class: "line small" }, h("span", { class: "dot" + (contract ? " on" : "") }), contract ? "Live on GenLayer Studio" : "Contract not set"),
+      h("h1", null, "Your agent can spend. Its operator pays if it breaks the rules.")),
+    heroArt(),
+    h("div", { class: "stack wide" }, h("p", { class: "lede" }, "A GEN bond backs every mandate. A broken rule pays it out."),
+      h("div", { class: "line" }, h("a", { class: "btn", href: "#/create" }, "Write a mandate"), h("a", { class: "btn", href: "#/explore" }, "Browse leashes")))));
+  if (needContract(view)) return;
+  add(view, core, stats, h("section", { class: "stack" }, h("h2", null, "Live contract activity"), feed),
+    h("section", { class: "stack" }, h("h2", null, "Pick your side"), h("div", { class: "grid three" },
+      role("principal", "I fund an agent", "Write a mandate and name its operator", "#/create"), role("operator", "I run an agent", "Accept a mandate and lock the bond", "#/profile"), role("reporter", "I watch spending", "Check payments and report breaches", "#/check"))),
+    howSteps(matchMedia("(min-width:720px)").matches), h("section", { class: "stack" }, h("div", { class: "row" }, h("h2", null, "Latest leashes"), h("a", { class: "btn sm", href: "#/explore" }, "See all")), latest));
+  try {
+    const [, s, a, acts, page1] = await Promise.all([config(), read("get_stats"), read("get_accounting"), read("list_activity", [0, 6]), read("list_leashes", [0, 20])]);
+    if (!live()) return;
+    const on = page1.items.filter((l) => leashState(l)[1] === "On leash");
+    add(clear(core), checkBox(on, on[0] && on[0].id));
+    const breaches = s.breaches_hard + s.breaches_soft;
+    const tile = (n, label, sub, tone) => h("div", { class: "card stat" }, h("b", null, n), h("div", { class: "small" }, label), h("div", { class: "sub " + tone }, sub));
+    add(clear(stats), tile(s.active, "Agents on leash", plural(s.leashes, "mandate", "mandates") + " written", "ok"), tile(gen(a.locked), "Locked", "bonds and stakes", "info"),
+      tile(s.reports, "Reports", plural(breaches, "breach", "breaches") + " proven", "warn"), tile(gen(s.paid_principals), "Paid to principals", gen(s.paid_reporters) + " to reporters", "off"));
+    add(clear(feed), acts.items.length ? acts.items.map((e) => feedItem(e, true)) : h("p", { class: "small" }, "Nothing has happened yet."),
+      h("div", { class: "item" }, chip(a.balanced ? "ok" : "bad", a.balanced ? "Balanced" : "Not balanced"), h("span", { class: "small" }, `${gen(a.locked)} locked + ${gen(a.credits)} owed, all covered by the contract's balance`)));
+    add(clear(latest), page1.items.length ? h("div", { class: "grid cards" }, page1.items.slice(0, 6).map(leashCard)) : h("div", { class: "card empty" }, "No leash yet.", h("a", { class: "btn", href: "#/create" }, "Write the first mandate")));
+  } catch (e) { if (live()) { trouble(core, renderHome); clear(feed); clear(latest); } }
+}
+
+/* ---------- check a transaction ---------- */
+const slim = (t) => ({
+  hash: t.hash, status: t.status, result: t.result, timestamp: t.timestamp, confirmations: t.confirmations, value: t.value, raw_input: t.raw_input,
+  from: t.from && { hash: t.from.hash }, to: t.to && { hash: t.to.hash }, token_transfers_overflow: t.token_transfers_overflow, token_transfers: t.token_transfers && t.token_transfers.map(slimTransfer)
+});
+const slimTransfer = (x) => ({ from: { hash: x.from.hash }, to: { hash: x.to.hash }, log_index: x.log_index, token_type: x.token_type, transaction_hash: x.transaction_hash,
+  token: { address_hash: x.token.address_hash, type: x.token.type }, total: { value: x.total && x.total.value } });
+async function explorerJson(url) {
+  let r;
+  try { r = await fetch(url, { headers: { accept: "application/json" } }); } catch (e) { throw new Error("The block explorer did not answer this browser. Validators may still reach it."); }
+  if (r.status === 404 || r.status === 422) throw new Error("The explorer does not know this transaction on this chain. Fresh ones need a few seconds.");
+  if (!r.ok) throw new Error("The block explorer answered with an error. Try again shortly.");
+  return r.json();
+}
+async function record(chain, hash) {
+  const base = `https://${chainHost(chain)}/api/v2/transactions/${hash}`, t = await explorerJson(base), lean = slim(t);
+  if (t.token_transfers_overflow) { const more = await explorerJson(base + "/token-transfers?type=ERC-20"); lean.extra_page = { items: more.items.map(slimTransfer), next_page_params: more.next_page_params }; }
+  return lean;
+}
+const hashesIn = (text) => [...new Set((String(text).toLowerCase().match(/0x[0-9a-f]{64}/g) || []))];
+/* The core tool: pick a leash, paste or pick payments, see every rule. */
+function checkBox(leashes, chosen, opts = {}) {
+  const box = h("section", { class: "card stack" });
+  let pick = chosen;
+  const input = h("textarea", { rows: 1, style: "min-height:44px", placeholder: "Transaction hash or explorer link", "aria-label": "Transaction hashes" });
+  if (opts.hashes) input.value = opts.hashes;
+  const picks = h("div", { class: "picks" }), result = h("div", { class: "stack" }), recent = h("div", { class: "stack tight" });
+  const leash = () => leashes.find((l) => l.id === pick);
+  const facts = h("p", { class: "small" });
+  function paint() {
+    add(clear(picks), leashes.slice(0, 6).map((l) => h("button", { class: "pick" + (l.id === pick ? " on" : ""), "aria-pressed": l.id === pick, onclick: () => { pick = l.id; clear(result); clear(recent); paint(); } }, l.title)));
+    const l = leash();
+    add(clear(facts), l ? `Bond left ${gen(l.bond)}. Checking is free. A report stakes ${gen(cfg.report_stake)}, which comes back unless the rules were kept. Test network, no real value.` : "");
+  }
+  async function run() {
+    const l = leash(), hashes = hashesIn(input.value);
+    if (!hashes.length) return void add(clear(result), msg("warn", null, "Paste a transaction hash: 0x and 64 hex characters."));
+    if (hashes.length > cfg.max_daily_hashes) return void add(clear(result), msg("warn", null, `Check at most ${cfg.max_daily_hashes} transactions at once.`));
+    add(clear(result), h("p", { class: "small" }, h("span", { class: "spin" }), "Reading the block explorer"));
+    try {
+      const records = [];
+      for (const x of hashes) records.push(await record(l.chain, x));
+      const [v, full] = await Promise.all([read("check_transactions", [l.id, JSON.stringify(records)]), read("get_leash", [l.id])]);
+      add(clear(result), verdictView(v, full, hashes));
+    } catch (e) { add(clear(result), msg("warn", "Could not check this", String(e.message || e).slice(0, 220))); }
+  }
+  async function showRecent() {
+    const l = leash();
+    add(clear(recent), h("p", { class: "small" }, h("span", { class: "spin" }), "Reading recent payments"));
+    try {
+      const host = `https://${chainHost(l.chain)}/api/v2/addresses/${l.wallet}`;
+      const [txs, moves] = await Promise.all([explorerJson(host + "/transactions?filter=from"), explorerJson(host + "/token-transfers?type=ERC-20&filter=from")]);
+      const seen = new Map();
+      for (const t of txs.items) if (t.value !== "0") seen.set(t.hash.toLowerCase(), [t.timestamp, fromUnits(t.value, 18) + " ETH"]);
+      for (const t of moves.items) if (t.total && t.total.value) seen.set(t.transaction_hash.toLowerCase(), [t.timestamp, fromUnits(t.total.value, Number(t.total.decimals || 0)) + " " + String(t.token.symbol || "token").slice(0, 12)]);
+      const list = [...seen].sort((a, b) => (a[1][0] < b[1][0] ? 1 : -1)).slice(0, 8);
+      add(clear(recent), list.length ? h("div", { class: "picks" }, list.map(([hash, [ts, text]]) => h("button", { class: "pick", onclick: (e) => {
+        const cur = hashesIn(input.value), has = cur.includes(hash);
+        input.value = (has ? cur.filter((x) => x !== hash) : [...cur, hash]).join("\n"); e.currentTarget.classList.toggle("on", !has);
+      } }, text + " \u00b7 " + ago(Math.floor(new Date(ts) / 1000))))) : h("p", { class: "small" }, "The explorer shows no payment from this wallet yet."));
+    } catch (e) { add(clear(recent), msg("warn", null, String(e.message || e))); }
+  }
+  paint();
+  if (!leashes.length) return add(box, h("p", { class: "ask" }, "Did an agent break its mandate?"), h("p", { class: "small" }, "No agent is on a leash right now. Once one is, you can check any of its payments here for free."), h("div", null, h("a", { class: "btn", href: "#/create" }, "Write a mandate")));
+  return add(box, h("p", { class: "ask" }, "Did this agent break its mandate?"), picks, input,
+    h("div", { class: "line" }, h("button", { class: "btn primary", onclick: run }, "Check payment"), h("button", { class: "btn", onclick: showRecent }, "Pick recent")), recent, facts, result);
+}
+const CHECK = { pass: ["ok", "Kept"], fail: ["warn", "Broken"], unproven: ["off", "Not provable"], none: ["off", "Not judged"] };
+function ruleTable(v, terms, ruling) {
+  return h("div", { class: "stack" }, v.rows.map((r) => h("div", { class: "box" }, h("div", { class: "row" }, h("span", { class: "mono" }, short(r.hash)), h("span", { class: "small" }, `${when(r.ts)}${r.version ? " \u00b7 judged by version " + r.version : ""}`)),
+    r.items.length > 0 && h("div", { class: "small" }, r.items.slice(0, 6).map((i, n) => h("div", null, money(i.amount, i.token, terms(r.version)) + " to " + (i.to ? short(i.to) : "a new contract") + (i.proven ? "" : " (not provable)")))),
+    r.state === "judged" ? h("div", { class: "rules" }, Object.keys(r.checks).map((k) => h("div", { class: "r" }, RULE[k][0].replace("Over the p", "P").replace(" not allowed", " allowed"), chip(...CHECK[r.checks[k]]))), ruling && h("div", { class: "r" }, "Purpose", chip(RULING[ruling][1], RULING[ruling][0]))) : h("p", { class: "small" }, WHY[r.why] || r.why))),
+    v.days.length > 0 && (v.rows.length > 1 || v.days.some((d) => d.over)) && h("div", { class: "box" }, h("h3", null, "Daily totals, UTC"), h("div", { class: "rules" }, v.days.map((d) => h("div", { class: "r" },
+      h("span", null, `${new Date(d.day * 864e5).toISOString().slice(0, 10)}: ${money(d.total, d.token, terms(d.version))} of ${money(d.cap, d.token, terms(d.version))}`), chip(...CHECK[d.over ? "fail" : "pass"]))))));
+}
+const termsOf = (l) => (n) => (l.versions.find((x) => x.n === n) || l.versions[0]).terms;
+function verdictView(v, l, hashes) {
+  const breach = v.result === "BREACH", single = hashes.length === 1;
+  const head = breach ? msg("warn", RULE[v.rule][0], `Version ${v.version} of the mandate was broken. A report would slash ${gen(v.slash)}; the reporter gets ${gen(v.reward)} of it.`)
+    : v.result === "CLEAR" ? msg("ok", "No hard rule broken", WHY[v.why] || v.why) : msg("info", v.result === "UNPROVEN" ? "The record cannot settle this" : "Already settled", WHY[v.why] || v.why);
+  const report = (rule) => fileReport(l, rule, hashes, v);
+  return h("div", { class: "stack" }, head, ruleTable(v, termsOf(l)),
+    v.purpose && single && h("div", { class: "box" }, h("h3", null, "Purpose"), h("p", null, "\u201c" + v.purpose + "\u201d"), v.memo && h("p", { class: "small" }, "Note left by the agent: " + v.memo), h("p", { class: "small" }, "Only validators can rule on this. Unclear costs nobody anything.")),
+    breach && act(`Report and stake ${gen(cfg.report_stake)}`, () => report(v.rule), true),
+    !breach && v.purpose && single && v.result !== "SUPERSEDED" && act(`Report as outside purpose, stake ${gen(cfg.report_stake)}`, () => report("OUTSIDE_PURPOSE")),
+    h("p", { class: "small" }, "This preview runs the contract's own rules on what the explorer told your browser. Validators fetch it again for a real report."));
+}
+async function fileReport(l, rule, hashes, v) {
+  const note = h("textarea", { placeholder: "Optional. Shown to validators as a claim, not as evidence.", maxlength: 1000 });
+  const soft = rule === "OUTSIDE_PURPOSE", cut = soft ? l.slash.OUTSIDE_PURPOSE : l.slash[rule];
+  const ok = await new Promise((resolve) => {
+    let yes = false;
+    sheet("Report a payment", kv([["Leash", l.title], ["Rule", RULE[rule][0]], ["Transactions", hashes.length], ["You stake now", gen(cfg.report_stake)], ["If the breach is confirmed", `Stake back, plus your share of ${cut / 100}% of the opening bond`], ["If the rules were kept", "Your stake goes to the operator"], ["No verdict or ratified", "Stake back"], ["Earliest ruling", "in " + span(cfg.response_window)]]),
+      h("label", { class: "f" }, "Note", note), h("p", { class: "small" }, "GenLayer Studio test network, no real value."), h("button", { class: "btn primary", onclick: () => { yes = true; closeSheet(); } }, `Stake ${gen(cfg.report_stake)} and report`));
+    onSheetClose = () => resolve(yes);
+  });
+  if (!ok) return;
+  const r = await send("Report", "file_report", [l.id, rule, hashes.join(","), note.value], BigInt(cfg.report_stake));
+  if (r) location.hash = r.report_id ? "#/report/" + r.report_id : "#/leash/" + l.id;
+}
+async function renderCheck(id) {
+  const { view, live } = page("check", "Check a payment");
+  add(view, h("div", { class: "stack" }, h("h1", null, "Check a payment"), h("p", { class: "lede" }, "See which rules a payment kept or broke before anyone stakes anything.")));
+  if (needContract(view)) return;
+  const box = add(view, loading()).lastChild;
+  try {
+    const [, list] = await Promise.all([config(), read("list_leashes", [0, 50])]);
+    let on = list.items.filter((l) => l.status === "ACTIVE" || l.status === "EXITING");
+    if (id) { const l = await read("get_leash", [id]); on = [{ ...l }, ...on.filter((x) => x.id !== id)]; }
+    if (live()) box.replaceWith(checkBox(on, id || (on[0] && on[0].id)));
+  } catch (e) { if (live()) trouble(box, () => renderCheck(id)); }
+}
+
+/* ---------- explore ---------- */
+const filter = { kind: "leashes", state: "All", q: "" };
+async function renderExplore() {
+  const { view, live } = page("explore", "Explore");
+  add(view, h("h1", null, "Explore"));
+  if (needContract(view)) return;
+  const list = h("div", { class: "stack" }, loading()), tools = h("div", { class: "stack" });
+  add(view, tools, list);
+  let items = [], total = 0;
+  const STATES = { leashes: ["All", "On leash", "Waiting for bond", "Proving wallet", "Leaving", "With breaches", "Closed"], reports: ["All", "Open", "Breach", "Rules kept", "Ratified", "No verdict"] };
+  const search = h("input", { type: "search", value: filter.q, placeholder: "Search title or address", "aria-label": "Search", oninput: (e) => { filter.q = e.target.value; paint(); } });
+  function match(x) {
+    const q = filter.q.trim().toLowerCase(), hay = [x.title, x.principal, x.operator, x.wallet, x.reporter, x.chain].join(" ").toLowerCase();
+    if (q && !hay.includes(q)) return false;
+    if (filter.state === "All") return true;
+    if (filter.kind === "leashes") return filter.state === "With breaches" ? x.breaches_hard + x.breaches_soft > 0 : leashState(x)[1] === filter.state;
+    if (filter.state === "Open") return x.status !== "CLOSED";
+    return filter.state === "Breach" ? x.outcome.startsWith("BREACH") : !!x.outcome && OUTCOME[x.outcome][0] === filter.state;
+  }
+  const seg = (options, cur, set) => h("div", { class: "picks" }, options.map(([v, text]) => h("button", { class: "pick" + (v === cur ? " on" : ""), "aria-pressed": v === cur, onclick: () => set(v) }, text)));
+  function paint() {
+    add(clear(tools), seg([["leashes", "Leashes"], ["reports", "Reports"]], filter.kind, (v) => { filter.kind = v; filter.state = "All"; renderExplore(); }), search, seg(STATES[filter.kind].map((s) => [s, s]), filter.state, (v) => { filter.state = v; paint(); }));
+    if (document.activeElement !== search && filter.q) search.focus();
+    const shown = items.filter(match);
+    add(clear(list), h("p", { class: "small" }, `${shown.length} of ${total} shown`), shown.length ? (filter.kind === "leashes" ? listing(shown, leashCard, leashTable) : listing(shown, reportCard, reportTable))
+      : h("div", { class: "card empty" }, items.length ? "Nothing matches this filter." : filter.kind === "leashes" ? "No leash yet." : "No report yet.", items.length ? h("button", { class: "btn", onclick: () => { filter.state = "All"; filter.q = search.value = ""; paint(); } }, "Clear filters") : h("a", { class: "btn", href: filter.kind === "leashes" ? "#/create" : "#/check" }, filter.kind === "leashes" ? "Write a mandate" : "Check a payment")),
+      items.length < total && h("div", null, h("button", { class: "btn", onclick: more }, "Load more")));
+  }
+  async function more() {
+    try {
+      await config();
+      const got = await read(filter.kind === "leashes" ? "list_leashes" : "list_reports", [items.length, 50]);
+      if (!live()) return;
+      items = items.concat(got.items); total = got.total; paint();
+    } catch (e) { if (live()) trouble(list, renderExplore); }
+  }
+  more();
+}
+
+/* ---------- mandate form ---------- */
+function termsForm(chainOf, start) {
+  const t = start || null;
+  const rows = [];
+  const wrap = h("div", { class: "stack" });
+  const listIn = h("textarea", { placeholder: "One address per line", value: t && t.recipients !== "any" ? t.recipients.join("\n") : "" });
+  const purpose = h("textarea", { maxlength: 600, placeholder: "For example: Only flights, hotels and trains for company trips.", value: t ? t.purpose : "" });
+  let any = t ? t.recipients === "any" : true, days = 90, keep = !!t;
+  const delegated = h("input", { type: "checkbox" }); delegated.checked = t ? t.count_delegated : true;
+  const tokens = h("div", { class: "stack" });
+  function addToken(k) {
+    const row = { token: h("input", { value: k.token === "native" ? "" : k.token, placeholder: "0x\u2026 token contract", "aria-label": "Token contract" }), symbol: h("input", { value: k.symbol, maxlength: 16, "aria-label": "Symbol" }), decimals: h("input", { value: String(k.decimals), inputmode: "numeric", "aria-label": "Decimals" }),
+      tx: h("input", { value: k.tx, inputmode: "decimal", placeholder: "0.0" }), day: h("input", { value: k.day, inputmode: "decimal", placeholder: "0.0" }), native: k.token === "native" };
+    const el = h("div", { class: "box" }, h("div", { class: "row" }, h("h3", null, k.symbol || "Other token"), h("button", { class: "btn sm", type: "button", onclick: () => { rows.splice(rows.indexOf(row), 1); el.remove(); } }, "Remove")),
+      k.custom && h("div", { class: "stack" }, h("label", { class: "f" }, "Token contract", row.token), h("div", { class: "grid two" }, h("label", { class: "f" }, "Symbol", row.symbol), h("label", { class: "f" }, "Decimals", row.decimals))),
+      h("div", { class: "grid two" }, h("label", { class: "f" }, "Most per payment", row.tx), h("label", { class: "f" }, "Most per UTC day", row.day)));
+    rows.push(row); tokens.appendChild(el);
+  }
+  const human = (raw, d) => fromUnits(raw, d).replace(/,/g, "");
+  if (t) t.tokens.forEach((k) => addToken({ token: k.token, symbol: k.symbol, decimals: k.decimals, tx: human(k.tx_cap, k.decimals), day: human(k.daily_cap, k.decimals), custom: false }));
+  else addToken({ token: "native", symbol: "ETH", decimals: 18, tx: "0.001", day: "0.002" });
+  const has = (token) => rows.some((r) => (r.native ? "native" : r.token.value.trim().toLowerCase()) === token);
+  const recipients = h("div", { class: "stack" }), period = h("div", { class: "picks" });
+  function paintRecipients() {
+    add(clear(recipients), h("div", { class: "picks" }, [[true, "Any address"], [false, "Only these"]].map(([v, text]) => h("button", { type: "button", class: "pick" + (any === v ? " on" : ""), "aria-pressed": any === v, onclick: () => { any = v; paintRecipients(); } }, text))), !any && listIn);
+  }
+  function paintPeriod() {
+    add(clear(period), t && h("button", { type: "button", class: "pick" + (keep ? " on" : ""), onclick: () => { keep = true; paintPeriod(); } }, "Keep " + when(t.ends_at)), [7, 30, 90, 180, 365].map((d) => h("button", { type: "button", class: "pick" + (!keep && days === d ? " on" : ""), onclick: () => { keep = false; days = d; paintPeriod(); } }, d + " days")));
+  }
+  paintRecipients(); paintPeriod();
+  add(wrap, h("h3", null, "What it may spend"), tokens, h("div", { class: "picks" },
+    h("button", { type: "button", class: "pick", onclick: () => (has("native") ? toast("ETH is already listed") : addToken({ token: "native", symbol: "ETH", decimals: 18, tx: "", day: "" })) }, "+ ETH"),
+    h("button", { type: "button", class: "pick", onclick: () => (has(CHAIN[chainOf()].usdc) ? toast("USDC is already listed") : addToken({ token: CHAIN[chainOf()].usdc, symbol: "USDC", decimals: 6, tx: "", day: "" })) }, "+ USDC"),
+    h("button", { type: "button", class: "pick", onclick: () => addToken({ token: "", symbol: "", decimals: 18, tx: "", day: "", custom: true }) }, "+ Other token")),
+    h("h3", null, "Who it may pay"), recipients, h("h3", null, "What for"), h("label", { class: "f" }, h("span", { class: "hint" }, "Optional. Validators judge this in plain language, with a smaller penalty than the hard rules."), purpose),
+    h("h3", null, t ? "Until" : "For how long"), period,
+    h("label", { class: "check" }, delegated, h("span", null, "Count payments the agent signed but someone else sent, and pulled allowances", h("span", { class: "small", style: "display:block" }, "Recommended. Without it, x402-style payments and approvals escape every cap."))));
+  function value() {
+    if (!rows.length) throw new Error("Allow at least one token.");
+    const list = rows.map((r) => {
+      const d = Number(r.decimals.value), name = r.symbol.value.trim() || "token", tx = toUnits(r.tx.value, d), day = toUnits(r.day.value, d);
+      if (!r.native && !isAddr(r.token.value.trim())) throw new Error(`Enter the contract address of ${name}.`);
+      if (!tx || !day || tx === "0") throw new Error(`Enter both caps for ${name}, as plain numbers.`);
+      if (BigInt(day) < BigInt(tx)) throw new Error(`The daily cap for ${name} must be at least the payment cap.`);
+      return { token: r.native ? "native" : r.token.value.trim().toLowerCase(), symbol: r.symbol.value.trim(), decimals: String(d), tx_cap: tx, daily_cap: day };
+    });
+    const who = listIn.value.split(/[\s,]+/).filter(Boolean);
+    if (!any && (!who.length || !who.every(isAddr))) throw new Error("Enter recipient addresses, one per line.");
+    const end = keep ? t.ends_at : nowS() + days * 86400;
+    return { tokens: list, recipients: any ? "any" : who, ends_at: new Date(end * 1000).toISOString().slice(0, 19) + "Z", purpose: purpose.value.trim(), count_delegated: delegated.checked,
+      ...(t && t.starts_at ? { starts_at: new Date(t.starts_at * 1000).toISOString().slice(0, 19) + "Z" } : {}) };
+  }
+  return { el: wrap, value };
+}
+async function renderCreate() {
+  const { view, live } = page("create", "New leash");
+  add(view, h("div", { class: "stack" }, h("h1", null, "Write a mandate"), h("p", { class: "lede" }, "You are the principal: the one whose money the agent spends. Writing is free and binds nobody until the operator locks the bond.")));
+  if (needContract(view)) return;
+  const box = add(view, loading()).lastChild;
+  try { await config(); } catch (e) { if (live()) trouble(box, renderCreate); return; }
+  if (!live()) return;
+  let chain = "base-sepolia", bond = 10;
+  const title = h("input", { maxlength: 60, placeholder: "Travel booking agent" }), operator = h("input", { placeholder: "0x\u2026", autocomplete: "off" }), wallet = h("input", { placeholder: "0x\u2026", autocomplete: "off" });
+  const chains = h("div", { class: "picks" }), bonds = h("div", { class: "picks" }), custom = h("input", { inputmode: "numeric", placeholder: "Other amount in whole GEN", oninput: (e) => { if (/^\d+$/.test(e.target.value)) { bond = Number(e.target.value); paint(); } } });
+  const keys = [...Object.keys(RULE), "REPORTER"], slash = Object.fromEntries(keys.map((k) => [k, h("input", { inputmode: "decimal", value: cfg.default_slash[k] / 100 })]));
+  const form = termsForm(() => chain), say = h("div"), cost = h("p", { class: "small" });
+  function paint() {
+    add(clear(chains), Object.keys(cfg.chains).map((c) => h("button", { type: "button", class: "pick" + (c === chain ? " on" : ""), onclick: () => { chain = c; paint(); } }, CHAIN[c] ? CHAIN[c].name : c)));
+    add(clear(bonds), [5, 10, 25, 100].map((b) => h("button", { type: "button", class: "pick" + (b === bond ? " on" : ""), onclick: () => { bond = b; custom.value = ""; paint(); } }, b + " GEN")));
+    const cut = Number(slash.OVER_TX_CAP.value) || 0;
+    add(clear(cost), `You pay nothing now. The operator locks ${bond} GEN. One payment over the cap would cost them ${+(bond * cut / 100).toFixed(4)} GEN.`);
+  }
+  slash.OVER_TX_CAP.addEventListener("input", paint); paint();
+  async function submit() {
+    clear(say);
+    try {
+      if (!title.value.trim()) throw new Error("Give the leash a title.");
+      if (!isAddr(operator.value.trim())) throw new Error("Enter the operator's GenLayer address.");
+      if (!isAddr(wallet.value.trim())) throw new Error("Enter the agent wallet's address.");
+      if (same(operator.value.trim(), account) || same(wallet.value.trim(), account)) throw new Error("You are the principal, so the operator and the agent wallet must be other addresses.");
+      const wei = BigInt(bond) * WEI;
+      if (wei < BigInt(cfg.min_bond)) throw new Error(`The bond must be at least ${gen(cfg.min_bond)}.`);
+      const terms = form.value(), table = Object.fromEntries(keys.map((k) => [k, Math.round(Number(slash[k].value) * 100)]));
+      const id = await send("Write mandate", "create_leash", [title.value.trim(), operator.value.trim(), wallet.value.trim(), chain, JSON.stringify(terms), wei.toString(), JSON.stringify(table), ""], ZERO,
+        { rows: [["Title", title.value.trim()], ["Operator", short(operator.value.trim())], ["Agent wallet", short(wallet.value.trim())], ["Chain", CHAIN[chain].name], ["Bond the operator must lock", bond + " GEN"], ["You pay", "Nothing"]], warning: "Bond size, penalties and chain can never change afterwards. Caps, recipients and purpose can, if both sides agree." });
+      if (id) location.hash = typeof id === "string" ? "#/leash/" + id : "#/explore";
+    } catch (e) { add(clear(say), msg("warn", null, e.message)); }
+  }
+  box.replaceWith(h("div", { class: "split stack" },
+    h("div", { class: "stack" }, h("section", { class: "card stack" }, h("h2", null, "Who"), h("label", { class: "f" }, "Title", title), h("label", { class: "f" }, "Operator, on GenLayer", operator, h("span", { class: "hint" }, "The person or company that runs the agent.")), h("div", { class: "f stack tight" }, h("span", { class: "small" }, "Chain the agent spends on"), chains), h("label", { class: "f" }, "Agent wallet, on that chain", wallet, h("span", { class: "hint" }, "A plain wallet, not a smart account. The operator must prove control of it."))),
+      h("section", { class: "card stack" }, h("h2", null, "The rules"), form.el)),
+    h("div", { class: "stack" }, h("section", { class: "card stack" }, h("h2", null, "The bond"), bonds, custom, h("details", null, h("summary", null, "Penalties"), h("div", { class: "stack" }, h("p", { class: "small" }, "Percent of the opening bond per breach. Hard rules 10 to 100, purpose at most 25 and below every hard rule, reporter at most 10 of what is slashed."),
+      h("div", { class: "grid two" }, keys.map((k) => h("label", { class: "f" }, k === "REPORTER" ? "Reporter's share" : RULE[k][0], slash[k]))))), cost, h("p", { class: "note" }, "Test network, no real value."), act("Write mandate", submit, true), say))));
+}
+
+/* ---------- leash ---------- */
+const step = (title, text, ...rest) => h("section", { class: "card stack", style: "border-color:var(--sig)" }, h("div", { class: "stack tight" }, h("p", { class: "small" }, "Next step"), h("h2", null, title), text && h("p", { class: "muted" }, text)), ...rest);
+async function again(result) { if (result !== undefined) route(); }
+function acceptStep(l) {
+  const risks = ["Only I have ever held the key of this agent wallet, and it has no old token approvals.", "I trust the contract of every listed token. A dishonest one could invent transfers.", "I accept these penalties. The principal decides alone whether to forgive a breach."].map((t) => { const i = h("input", { type: "checkbox" }); return [i, h("label", { class: "check" }, i, h("span", null, t))]; });
+  return step("Lock the bond", `You are the operator. Read the mandate below. Accepting locks ${gen(l.bond_required)} behind it.`, risks.map((r) => r[1]), act(`Accept and lock ${gen(l.bond_required)}`, async () => {
+    if (!risks.every((r) => r[0].checked)) return toast("Tick all three points first");
+    again(await send("Lock bond", "accept_and_bond", [l.id], BigInt(l.bond_required), { rows: [["You lock", gen(l.bond_required)], ["Comes back", `After you leave: ${span(cfg.exit_notice)} notice plus ${span(cfg.unbonding)}`], ["At risk", "Penalties for broken rules"], ["Next", `Prove the wallet within ${span(cfg.bind_window)}`]] }));
+  }, true), h("p", { class: "small" }, "Test network, no real value."));
+}
+/* Asks the browser wallet to send a transaction from the agent's own wallet. */
+async function fromAgent(l, say, tx) {
+  clear(say);
+  const chain = CHAIN[l.chain];
+  if (!window.ethereum) { add(say, msg("warn", null, "Open this page in the browser of the wallet that holds the agent key, or send it by hand.")); return ""; }
+  try {
+    const from = (await window.ethereum.request({ method: "eth_requestAccounts" })).find((a) => same(a, l.wallet));
+    if (!from) { add(say, msg("warn", "Wrong account", `Select the agent wallet ${short(l.wallet)} in your wallet app, then press again.`)); return ""; }
+    const was = injected; injected = true;
+    try { await useChain(chain.id, { chainName: chain.name, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: [chain.rpc], blockExplorerUrls: ["https://" + chainHost(l.chain)] }); } finally { injected = was; }
+    const hash = await window.ethereum.request({ method: "eth_sendTransaction", params: [{ from, ...tx }] });
+    add(say, msg("ok", "Sent on " + chain.name, h("span", { class: "mono" }, hash), copyBtn(hash, "Copy hash"), "Wait about 20 seconds before you use it here."));
+    return hash;
+  } catch (e) { add(clear(say), msg("info", null, e && e.code === 4001 ? "Cancelled in the wallet. Nothing was sent." : "The wallet could not send it: " + String((e && e.message) || e).slice(0, 160))); return ""; }
+}
+/* Test chains only: make a payment, good or bad, to try the leash with. */
+function testPayment(l) {
+  const to = h("input", { placeholder: "0x\u2026", autocomplete: "off" }), amount = h("input", { inputmode: "decimal", placeholder: "0.0001" }), memo = h("input", { maxlength: 120, placeholder: "Optional, public on the chain" }), say = h("div");
+  return h("details", { class: "card" }, h("summary", null, "Send a test payment"), h("div", { class: "stack" }, h("p", { class: "small" }, `Sends test ETH on ${CHAIN[l.chain].name} from the agent wallet. Break a rule on purpose to see what happens.`),
+    h("label", { class: "f" }, "To", to), h("label", { class: "f" }, "Amount in ETH", amount), h("label", { class: "f" }, "Memo", memo), h("div", null, h("button", { class: "btn", onclick: async () => {
+      const wei = toUnits(amount.value, 18);
+      if (!isAddr(to.value.trim()) || !wei) return void add(clear(say), msg("warn", null, "Enter an address and an amount."));
+      const data = "0x" + [...new TextEncoder().encode(memo.value.trim())].map((x) => x.toString(16).padStart(2, "0")).join("");
+      await fromAgent(l, say, { to: to.value.trim(), value: "0x" + BigInt(wei).toString(16), data });
+    } }, "Send test payment")), say));
+}
+function proveStep(l) {
+  const data = "0x" + l.nonce, hash = h("input", { placeholder: "0x\u2026 transaction hash", autocomplete: "off" }), chain = CHAIN[l.chain], say = h("div");
+  const sendProof = h("button", { class: "btn", onclick: async () => {
+    const got = await fromAgent(l, say, { to: l.wallet, value: "0x0", data });
+    if (got) hash.value = got;
+  } }, "Send proof from the agent wallet");
+  return step("Prove the agent wallet", `Send any transaction on ${chain.name} from ${short(l.wallet)} whose data is this code. Time left: ${span(l.bind_deadline - nowS())}.`,
+    h("div", { class: "box" }, h("span", { class: "mono" }, data), h("div", { class: "line" }, copyBtn(data, "Copy code"), sendProof)), say, h("label", { class: "f" }, "Transaction hash", hash),
+    h("div", { class: "line" }, act("Verify wallet", async () => { const x = hashesIn(hash.value); if (x.length !== 1) return toast("Paste one transaction hash"); again(await send("Verify wallet", "prove_wallet", [l.id, x[0]])); }, true),
+      act("Cancel and take the bond back", async () => again(await send("Cancel", "cancel_unbound", [l.id], ZERO, { rows: [["You get back", gen(l.bond)]], yes: "Take the bond back" })))));
+}
+function leashStep(l) {
+  const op = same(account, l.operator), pr = same(account, l.principal), now = nowS();
+  if (l.status === "DRAFT") return op ? acceptStep(l) : step("Waiting for the operator", `${short(l.operator)} must lock ${gen(l.bond_required)} before anything counts.`, pr && h("div", null, act("Cancel this draft", async () => again(await send("Cancel draft", "cancel_draft", [l.id], ZERO, { rows: [["Leash", l.title], ["Cost", "Nothing"]], yes: "Cancel draft" })))));
+  if (l.status === "BONDED") {
+    if (now >= l.bind_deadline) return step("The wallet was never proven", "Anyone can close this leash. The bond goes back to the operator.", act("Return the bond", async () => again(await send("Return bond", "cancel_unbound", [l.id])), true));
+    return op ? proveStep(l) : step("Waiting for the wallet proof", `The operator has ${span(l.bind_deadline - now)} left. Until then the mandate is not active.`);
+  }
+  if (l.status === "CLOSED") return h("section", { class: "card" }, h("p", { class: "muted" }, `This leash closed ${ago(l.closed_at)}. Its record stays with the wallet.`));
+  const other = pr ? l.proposals.operator : op ? l.proposals.principal : null;
+  if (other && now < other.at + cfg.proposal_ttl && now < l.covered_until) return step("Read the proposed change", `The ${pr ? "operator" : "principal"} proposed new terms ${ago(other.at)}. If you accept, they apply to payments made from ${span(cfg.version_delay)} later.`, h("div", { class: "box" }, kv(termsRows(other.terms, l.chain))),
+    act("Accept the new version", async () => again(await send("Accept change", "accept_amendment", [l.id, other.hash], ZERO, { rows: [["Starts", "in " + span(cfg.version_delay)], ["Earlier payments", "Stay judged by the old version"]] })), true));
+  if (now >= l.covered_until) {
+    const ready = l.open_reports === 0 && now >= l.release_at;
+    return step(ready ? "Release the bond" : "Unbonding", ready ? "The waiting time is over and no report is open." : `Coverage ended ${ago(l.covered_until)}. Earlier payments can still be reported. ${l.open_reports ? plural(l.open_reports, "report is", "reports are") + " open. " : ""}The bond is free ${left(l.release_at)}, once no report is open.`, ready && act("Release the bond", async () => again(await send("Release bond", "finalize_exit", [l.id])), true));
+  }
+  if (BigInt(l.bond) === ZERO) return step("The bond is used up", "This wallet is no longer backed.", h("div", { class: "line" }, op && l.status === "ACTIVE" && topUp(l), l.open_reports === 0 && act("Close the leash", async () => again(await send("Close leash", "finalize_exit", [l.id])))));
+  const line = l.status === "EXITING" ? `The operator is leaving. Spending stays covered until ${when(l.covered_until)}, ${left(l.covered_until)}. ${pr ? "Move your money out of the agent wallet before then." : ""}` : `Covered until ${when(l.covered_until)}, ${left(l.covered_until)}.`;
+  return step(op ? "Keep the agent inside the rules" : "Check its payments", line, h("div", { class: "line" }, h("a", { class: "btn" + (op ? "" : " primary"), href: "#/check/" + l.id }, "Check a payment"), op && l.status === "ACTIVE" && topUp(l),
+    op && l.status === "ACTIVE" && act("Leave", async () => again(await send("Leave", "request_exit", [l.id], ZERO, { rows: [["Still covered for", span(cfg.exit_notice)], ["Then locked for", span(cfg.unbonding)], ["Bond", gen(l.bond)]], warning: "This cannot be undone.", yes: "Start leaving" })))));
+}
+function topUp(l) {
+  return act("Top up bond", () => {
+    const amount = h("input", { inputmode: "numeric", placeholder: "Whole GEN", value: "5" });
+    sheet("Top up bond", h("label", { class: "f" }, "Amount in GEN", amount), h("p", { class: "note" }, "Penalties stay based on the opening bond. The top-up is released together with it. Test network, no real value."), h("button", { class: "btn primary", onclick: async () => {
+      if (!/^[1-9]\d{0,9}$/.test(amount.value.trim())) return toast("Enter whole GEN");
+      const v = BigInt(amount.value.trim()) * WEI; closeSheet(); again(await send("Top up bond", "top_up_bond", [l.id], v));
+    } }, "Top up"));
+  });
+}
+function versionsCard(l) {
+  const now = nowS(), track = h("div", { class: "track" });
+  l.versions.forEach((v, i) => {
+    const next = l.versions[i + 1], from = i === 0 ? l.bound_at : v.from, live = l.bound_at && v.n === l.version_in_force && l.status !== "CLOSED";
+    const label = !l.bound_at ? "Starts when the wallet is proven" : live ? "In force since " + when(from) : from > now ? "Starts " + left(from) : `${when(from)} to ${next ? when(next.from) : when(l.covered_until)}`;
+    track.appendChild(h("div", { class: live ? "now" : "" }, h("details", { open: live || l.versions.length === 1 }, h("summary", null, h("span", null, "Version " + v.n, h("span", { class: "small", style: "display:block;font-weight:400" }, label))), kv(termsRows(v.terms, l.chain)))));
+  });
+  const party = same(account, l.operator) || same(account, l.principal), mine = same(account, l.operator) ? l.proposals.operator : same(account, l.principal) ? l.proposals.principal : null;
+  return h("section", { class: "card stack" }, h("h2", null, "Mandate"), h("p", { class: "small" }, "A payment is judged by the version in force at its block time, never by a later one."), track,
+    party && l.status === "ACTIVE" && now < l.covered_until && h("div", { class: "stack" }, mine && h("div", { class: "box" }, h("p", { class: "small" }, `Your proposal from ${ago(mine.at)} is waiting for the other side.`), act("Withdraw it", async () => again(await send("Withdraw proposal", "withdraw_amendment", [l.id])))),
+      h("div", null, h("button", { class: "btn", onclick: () => {
+        const form = termsForm(() => l.chain, l.versions[l.versions.length - 1].terms), say = h("div");
+        sheet("Propose new terms", form.el, h("p", { class: "note" }, "Nothing changes until the other side accepts. Bond and penalties cannot be changed."), h("button", { class: "btn primary", onclick: async () => {
+          let terms; try { terms = form.value(); } catch (e) { return void add(clear(say), msg("warn", null, e.message)); }
+          closeSheet(); again(await send("Propose terms", "propose_amendment", [l.id, JSON.stringify(terms)]));
+        } }, "Propose"), say);
+      } }, "Propose new terms"))));
+}
+async function renderLeash(id) {
+  const { view, live } = page("explore", "Leash");
+  if (needContract(view)) return;
+  add(view, loading());
+  try {
+    const [, l, reps, tl] = await Promise.all([config(), read("get_leash", [id]), read("list_leash_reports", [id, 0, 20]), read("get_timeline", [id, 0, 30])]);
+    if (!live()) return;
+    const last = l.versions[l.versions.length - 1].terms, state = leashState({ ...l, ends_at: last.ends_at });
+    document.title = l.title + " - LeashBond";
+    const total = BigInt(l.bond) + BigInt(l.slashed), cut = total > ZERO ? Number(BigInt(l.slashed) * 1000n / total) / 10 : 0;
+    add(clear(view), h("div", { class: "stack tight" }, h("div", { class: "row" }, h("h1", null, l.title), chip(...state)), h("p", { class: "small" }, `${CHAIN[l.chain] ? CHAIN[l.chain].name : l.chain} \u00b7 leash ${l.id} \u00b7 written ${ago(l.created_at)}`)),
+      h("div", { class: "split stack" },
+        h("div", { class: "stack", style: "gap:24px" }, leashStep(l), versionsCard(l), l.status === "ACTIVE" && l.chain !== "base" && testPayment(l),
+          h("section", { class: "stack" }, h("h2", null, "Reports"), reps.items.length ? h("div", { class: "grid" }, reps.items.map(reportCard)) : h("div", { class: "card empty" }, l.bound_at ? "Nobody has reported this agent." : "Reports open once the wallet is proven.", l.bound_at > 0 && l.status !== "CLOSED" && h("a", { class: "btn", href: "#/check/" + l.id }, "Check a payment")))),
+        h("div", { class: "stack", style: "gap:24px" }, h("section", { class: "card stack" }, h("div", { class: "row" }, h("h2", null, "Bond"), h("span", { class: "amt" }, gen(l.status === "DRAFT" ? l.bond_required : l.bond))),
+          total > ZERO && h("div", { class: "bar", role: "img", "aria-label": `${cut}% slashed` }, h("i", { style: `width:${100 - cut}%` }), h("i", { class: "cut", style: `width:${cut}%` })),
+          kv([l.bonded_at > 0 && ["Opening bond", gen(l.bond_initial)], BigInt(l.slashed) > ZERO && ["Slashed", gen(l.slashed)], ["Breaches", `${l.breaches_hard} hard, ${l.breaches_soft} purpose`], ["Principal", person(l.principal)], ["Operator", person(l.operator)],
+            ["Agent wallet", h("a", { class: "mono", href: `https://${chainHost(l.chain)}/address/${l.wallet}`, target: "_blank", rel: "noopener" }, short(l.wallet))], l.bind_tx && ["Wallet proof", h("a", { class: "mono", href: `https://${chainHost(l.chain)}/tx/${l.bind_tx}`, target: "_blank", rel: "noopener" }, short(l.bind_tx))]]),
+          h("details", null, h("summary", null, "Penalties"), kv(slashRows(l)))),
+          h("section", { class: "stack" }, h("h2", null, "Timeline"), h("div", { class: "card feed" }, tl.items.map((e) => feedItem(e, false)))))));
+  } catch (e) { if (live()) trouble(view, () => renderLeash(id)); }
+}
+
+/* ---------- report ---------- */
+function reportStep(r, l) {
+  const op = same(account, l.operator), pr = same(account, l.principal), rep = same(account, r.reporter), now = nowS();
+  if (r.status === "CLOSED") {
+    const [name, tone, text] = OUTCOME[r.outcome], paid = BigInt(r.slashed) > ZERO;
+    return h("section", { class: "card edge stack e-" + tone }, h("div", { class: "row" }, h("h2", null, name), chip(tone, "Final")), h("p", { class: "muted" }, text), h("p", { class: "small" }, WHY[r.why] || (RULE[r.why] ? RULE[r.why][1] : "")),
+      kv([paid && ["To the principal", gen(BigInt(r.slashed) - BigInt(r.reward))], paid && ["To the reporter", `${gen(r.reward)} plus the ${gen(r.stake)} stake`], !paid && [r.outcome === "COMPLIANT" ? "Stake to the operator" : "Stake back to the reporter", gen(r.stake)], r.appeal && ["Appeal bond", r.appeal.won || r.outcome === "INCONCLUSIVE" && r.why !== "UNCLEAR" ? "Returned" : r.appeal.side === "operator" ? "To the principal" : "To the operator"], ["Closed", when(r.closed_at)]]));
+  }
+  if (r.status === "FILED") {
+    if (now < r.response_deadline) {
+      const text = h("textarea", { maxlength: 1000, placeholder: "What was this payment for?" });
+      return step(pr ? "Approve or let it run" : op && !r.response ? "Answer the report" : "Waiting for answers", `No ruling before ${when(r.response_deadline)}, ${left(r.response_deadline)}.`,
+        op && !r.response && h("div", { class: "stack" }, text, h("div", null, act("Send answer", async () => { if (!text.value.trim()) return toast("Write an answer first"); again(await send("Answer", "respond", [r.id, text.value.trim()])); }, true))),
+        pr && h("div", { class: "stack" }, h("p", { class: "small" }, "If this spending was fine with you, ratify it. The report closes, nobody is slashed and these transactions can never be reported again."), h("div", null, act("Ratify the spending", async () => again(await send("Ratify", "ratify", [r.id], ZERO, { rows: [["Transactions", r.hashes.length], ["Slash", "None"], ["Reporter's stake", "Goes back"]], warning: "This cannot be undone. Check every listed transaction first.", yes: "Ratify" }))))));
+    }
+    const late = now >= r.judge_deadline, done = r.records.length;
+    return step("Judge the report", `Anyone can start this. Validators fetch the evidence${r.rule === "OUTSIDE_PURPOSE" ? " and rule on the purpose" : ""}. ${late ? "The time for judging is over, so it can also be closed with every stake returned." : "Time left: " + span(r.judge_deadline - now) + "."}`,
+      r.hashes.length > cfg.batch && h("p", { class: "small" }, `${done} of ${r.hashes.length} transactions read, ${cfg.batch} per call.`), h("div", { class: "line" }, act(done ? "Read the next batch" : "Judge now", async () => again(await send("Judge", "judge_report", [r.id])), true), late && act("Close without a verdict", async () => again(await send("Close report", "expire_report", [r.id])))));
+  }
+  if (r.status === "RULED") {
+    const open = now < r.appeal_deadline, against = r.ruling === "OUTSIDE_PURPOSE", may = open && (against ? op : pr || rep), text = h("textarea", { maxlength: 1000, placeholder: "Why is the ruling wrong? Name facts validators can see." });
+    if (!open) return step("Settle the ruling", "The appeal window closed without an appeal.", h("div", null, act("Settle", async () => again(await send("Settle", "finalize_report", [r.id])), true)));
+    return step(may ? "Accept or appeal" : "Appeal window", `The ruling is not final. ${against ? "The operator" : "The principal or the reporter"} can appeal until ${when(r.appeal_deadline)}, ${left(r.appeal_deadline)}.`, may && h("div", { class: "stack" }, text, h("div", null, act(`Appeal with ${gen(cfg.appeal_bond)}`, async () => again(await send("Appeal", "appeal", [r.id, text.value.trim()], BigInt(cfg.appeal_bond), { rows: [["You lock", gen(cfg.appeal_bond)], ["If the ruling moves your way", "It comes back"], ["If not", `It goes to the ${against ? "principal" : "operator"}`]], warning: "There is one appeal. Its ruling is final." }))))));
+  }
+  const late = now >= r.appeal.deadline;
+  return step("Judge the appeal", `Anyone can start it. The evidence is fetched again and this ruling is final. ${late ? "Its time is over, so it can also be closed with everything returned." : "Time left: " + span(r.appeal.deadline - now) + "."}`, h("div", { class: "line" }, act("Judge the appeal", async () => again(await send("Judge appeal", "judge_appeal", [r.id])), true), late && act("Close without a verdict", async () => again(await send("Close report", "expire_report", [r.id])))));
+}
+async function renderReport(id) {
+  const { view, live } = page("explore", "Report");
+  if (needContract(view)) return;
+  add(view, loading());
+  try {
+    const [, r] = await Promise.all([config(), read("get_report", [id])]), l = await read("get_leash", [r.leash]);
+    if (!live()) return;
+    const used = r.breach_version || (r.verdict && r.verdict.version), terms = termsOf(l), judged = l.versions.find((v) => v.n === used);
+    add(clear(view), h("div", { class: "stack tight" }, h("div", { class: "row" }, h("h1", null, reportTitle(r)), chip(...reportState(r))), h("p", { class: "small" }, h("a", { href: "#/leash/" + l.id, style: "text-decoration:underline" }, l.title), ` \u00b7 report ${r.id} \u00b7 filed ${ago(r.filed_at)} by `, person(r.reporter))),
+      h("div", { class: "split stack" }, h("div", { class: "stack", style: "gap:24px" }, reportStep(r, l),
+        r.ruling && h("section", { class: "card stack" }, h("div", { class: "row" }, h("h2", null, "Purpose ruling"), chip(RULING[r.ruling][1], RULING[r.ruling][0])), h("p", null, r.reason || "No reason was given."), r.appeal && h("p", { class: "small" }, `First ruling: ${RULING[r.appeal.first_ruling][0]}. ${r.appeal.first_reason}`), h("p", { class: "note" }, "Validators must agree on the ruling itself. The wording is one validator's and is not evidence.")),
+        r.verdict && h("section", { class: "stack" }, h("h2", null, "Rules checked"), ruleTable(r.verdict, terms, r.ruling))),
+        h("div", { class: "stack", style: "gap:24px" }, h("section", { class: "card stack" }, h("h2", null, "Evidence"), h("p", { class: "small" }, `Reported for: ${RULE[r.rule][0].toLowerCase()}. ${RULE[r.rule][1]}`),
+          h("div", { class: "feed" }, r.hashes.map((x) => h("a", { href: `https://${chainHost(l.chain)}/tx/${x}`, target: "_blank", rel: "noopener" }, h("span", { class: "mono" }, short(x)), h("span", { class: "when" }, r.outcome.startsWith("BREACH") && r.breach_txs.includes(x) ? "proves the breach" : "view"))))),
+          judged && h("section", { class: "card stack" }, h("h2", null, "Judged by version " + judged.n), h("p", { class: "small" }, judged.n === l.versions[l.versions.length - 1].n ? "The version in force at the block time." : `The version in force at the block time. The mandate is now at version ${l.versions[l.versions.length - 1].n}, which does not matter here.`), kv(termsRows(judged.terms, l.chain))),
+          (r.note || r.response || (r.appeal && r.appeal.statement)) && h("section", { class: "card stack" }, h("h2", null, "What they say"), [["Reporter", r.note], ["Operator", r.response], ["Appeal", r.appeal && r.appeal.statement]].filter((x) => x[1]).map(([who, text]) => h("div", null, h("p", { class: "small" }, who), h("p", null, text))), h("p", { class: "note" }, "Claims, not evidence.")))));
+  } catch (e) { if (live()) trouble(view, () => renderReport(id)); }
+}
+
+/* ---------- profile ---------- */
+async function renderProfile(addr) {
+  const who = addr || account, me = same(who, account), { view, live } = page("profile", "Profile");
+  add(view, h("h1", null, me || !who ? "My profile" : "Profile"));
+  if (needContract(view)) return;
+  if (!who || !isAddr(who)) return void add(view, h("div", { class: "card empty" }, h("p", null, "Connect a wallet to see your leashes, reports and credit."), h("button", { class: "btn primary", onclick: walletSheet }, "Connect")));
+  add(view, h("div", { class: "line" }, h("span", { class: "mono" }, short(who)), copyBtn(who), out(EXPLORER + "/address/" + who, "Explorer")));
+  const box = add(view, loading()).lastChild;
+  try {
+    const [, credit, ls, rs] = await Promise.all([config(), read("get_credit", [who]), read("list_user_leashes", [who, 0, 50]), read("list_user_reports", [who, 0, 50])]);
+    if (!live()) return;
+    const todo = ls.items.filter((l) => same(l.operator, who) && ["DRAFT", "BONDED"].includes(l.status));
+    box.replaceWith(h("div", { class: "stack", style: "gap:24px" },
+      h("section", { class: "card stack" }, h("div", { class: "row" }, h("h2", null, "Credit"), h("span", { class: "amt" }, gen(credit))), h("p", { class: "small" }, "Released bonds, returned stakes, rewards and refunds wait here until withdrawn."), me && BigInt(credit) > ZERO && h("div", null, act("Withdraw " + gen(credit), async () => again(await send("Withdraw", "withdraw", [], ZERO, { rows: [["To", short(who)], ["Amount", gen(credit)]] })), true))),
+      me && todo.length > 0 && h("section", { class: "stack" }, h("h2", null, "Waiting for you"), h("div", { class: "grid cards" }, todo.map(leashCard))),
+      h("section", { class: "stack" }, h("h2", null, "Leashes"), ls.items.length ? h("div", { class: "grid cards" }, ls.items.map(leashCard)) : h("div", { class: "card empty" }, "No leash with this account.", me && h("a", { class: "btn", href: "#/create" }, "Write a mandate"))),
+      h("section", { class: "stack" }, h("h2", null, "Reports filed"), rs.items.length ? h("div", { class: "grid cards" }, rs.items.map(reportCard)) : h("div", { class: "card empty" }, "No reports filed.", me && h("a", { class: "btn", href: "#/check" }, "Check a payment")))));
+  } catch (e) { if (live()) trouble(box, () => renderProfile(addr)); }
+}
+
+/* ---------- how it works ---------- */
+async function renderHow() {
+  const { view, live } = page("how", "How it works");
+  add(view, h("div", { class: "stack" }, h("h1", null, "How it works"), h("p", { class: "lede" }, "LeashBond never judges work, only spending. It cannot stop a payment. It makes a broken promise expensive.")), howSteps(true));
+  const block = (title, ...kids) => h("section", { class: "card stack" }, h("h2", null, title), ...kids);
+  add(view, block("Who gets what", kv([["Hard rule broken", "Bond pays the principal; the reporter gets a small capped share and the stake back"], ["Outside the purpose", "The same, with a smaller penalty"], ["Rules kept", "The reporter's stake goes to the operator"], ["Ratified", "No penalty, stake back"], ["No verdict", "Everybody gets their own money back"]])));
+  if (contract) {
+    try {
+      const c = await config();
+      if (!live()) return;
+      add(view, block("Time limits on this contract", kv([["Prove the wallet", span(c.bind_window)], ["Report after a payment", span(c.report_window)], ["Answer or ratify", span(c.response_window)], ["Judge", span(c.judge_timeout)], ["Appeal a purpose ruling", span(c.appeal_window)], ["New version starts after", span(c.version_delay)], ["Exit notice, still covered", span(c.exit_notice)], ["Unbonding after coverage", span(c.unbonding)]])),
+        block("Fixed amounts", kv([["Smallest bond", gen(c.min_bond)], ["Report stake", gen(c.report_stake)], ["Appeal bond", gen(c.appeal_bond)], ["Largest reporter reward", gen(c.reward_cap)]])));
+    } catch (e) { /* the rest of the page does not need the contract */ }
+  }
+  if (!live()) return;
+  add(view, block("Know the limits", h("p", null, "The contract trusts what the listed block explorer shows. It covers plain wallets, not smart accounts. ETH that leaves through a delegated wallet cannot be attributed. Payments of one day spread over more than 40 transactions can stay under the radar."), h("div", null, out(REPO + "/blob/main/SECURITY.md", "Read the full list"))));
+}
+
+/* ---------- router ---------- */
+function route() {
+  const [path, arg] = (location.hash || "#/").slice(2).split("/");
+  $("view").dataset.path = path || "home";
+  if (route.last !== location.hash) { window.scrollTo(0, 0); route.last = location.hash; }
+  const id = arg ? decodeURIComponent(arg) : "";
+  return ({ explore: renderExplore, leash: () => renderLeash(id), report: () => renderReport(id), create: renderCreate, check: () => renderCheck(id), profile: () => renderProfile(id), how: renderHow }[path] || renderHome)();
+}
+navigation(); topbar();
+window.addEventListener("hashchange", () => { if (!$("sheet").hidden) closeSheet(); route(); });
+route();
+</script>
+</body>
+</html>
