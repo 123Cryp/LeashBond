@@ -686,9 +686,41 @@ async function explorerJson(url) {
   if (!r.ok) throw new Error("The block explorer answered with an error. Try again shortly.");
   return r.json();
 }
-async function record(chain, hash) {
-  const base = `https://${chainHost(chain)}/api/v2/transactions/${hash}`, t = await explorerJson(base), lean = slim(t);
-  if (t.token_transfers_overflow) { const more = await explorerJson(base + "/token-transfers?type=ERC-20"); lean.extra_page = { items: more.items.map(slimTransfer), next_page_params: more.next_page_params }; }
+/* Transfers of one token out of the agent wallet inside one transaction, newest first. */
+async function outflowPages(l, t, token, start, limit) {
+  const items = [];
+  let cursor = start === null ? { block_number: t.block_number + 1, index: 0 } : { block_number: t.block_number, index: start + 1 };
+  for (let n = 0; n < limit && cursor; n++) {
+    const q = new URLSearchParams({ type: "ERC-20", filter: "from", token, block_number: cursor.block_number, index: cursor.index });
+    const more = await explorerJson(`https://${chainHost(l.chain)}/api/v2/addresses/${l.wallet}/token-transfers?${q}`);
+    items.push(...more.items.filter((x) => x.transaction_hash.toLowerCase() === t.hash.toLowerCase()));
+    cursor = more.items.some((x) => x.block_number < t.block_number) ? null : more.next_page_params;
+  }
+  return { items, cursor };
+}
+/* A crowded transaction: read what validators will read. If that is not enough,
+   look further and point the report at the transfer that matters most. */
+async function outflows(l, t) {
+  const ts = Math.floor(new Date(t.timestamp) / 1000), v = l.versions.filter((x) => x.from <= ts).pop();
+  if (!v) return { items: [], next_page_params: {} };
+  const tokens = v.terms.tokens.map((x) => x.token).filter((x) => x !== "native"), to = t.to ? t.to.hash.toLowerCase() : "";
+  if (to && !tokens.includes(to) && /^0x(a9059cbb|23b872dd)/i.test(t.raw_input) && same(t.from.hash, l.wallet)) tokens.push(to);
+  const gather = async (start) => {
+    const got = [];
+    for (const token of tokens) got.push(await outflowPages(l, t, token, start, cfg.transfer_pages));
+    return { items: got.flatMap((x) => x.items.map(slimTransfer)), next_page_params: got.some((x) => x.cursor) || start !== null ? {} : null };
+  };
+  const first = await gather(null);
+  if (!first.next_page_params) return first;
+  const ok = (x) => v.terms.recipients === "any" || v.terms.recipients.includes(x.to.hash.toLowerCase()), size = (x) => BigInt(x.total.value || 0);
+  const all = [];
+  for (const token of tokens) all.push(...(await outflowPages(l, t, token, null, 40)).items.filter((x) => size(x) > ZERO));
+  all.sort((a, b) => Number(ok(a)) - Number(ok(b)) || (size(a) < size(b) ? 1 : -1));
+  return all.length ? { ...(await gather(all[0].log_index)), start: all[0].log_index } : first;
+}
+async function record(l, hash) {
+  const t = await explorerJson(`https://${chainHost(l.chain)}/api/v2/transactions/${hash}`), lean = slim(t);
+  if (t.token_transfers_overflow) lean.extra_page = await outflows(l, t);
   return lean;
 }
 const hashesIn = (text) => [...new Set((String(text).toLowerCase().match(/0x[0-9a-f]{64}/g) || []))];
@@ -712,10 +744,11 @@ function checkBox(leashes, chosen, opts = {}) {
     if (hashes.length > cfg.max_daily_hashes) return void add(clear(result), msg("warn", null, `Check at most ${cfg.max_daily_hashes} transactions at once.`));
     add(clear(result), h("p", { class: "small" }, h("span", { class: "spin" }), "Reading the block explorer"));
     try {
-      const records = [];
-      for (const x of hashes) records.push(await record(l.chain, x));
-      const [v, full] = await Promise.all([read("check_transactions", [l.id, JSON.stringify(records)]), read("get_leash", [l.id])]);
-      add(clear(result), verdictView(v, full, hashes));
+      const records = [], full = await read("get_leash", [l.id]);
+      for (const x of hashes) records.push(await record(full, x));
+      const v = await read("check_transactions", [l.id, JSON.stringify(records)]);
+      const pointed = hashes.map((x, i) => x + (records[i].extra_page && records[i].extra_page.start !== undefined ? "#" + records[i].extra_page.start : ""));
+      add(clear(result), verdictView(v, full, pointed));
     } catch (e) { add(clear(result), msg("warn", "Could not check this", String(e.message || e).slice(0, 220))); }
   }
   async function showRecent() {

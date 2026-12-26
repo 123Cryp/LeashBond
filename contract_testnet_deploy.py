@@ -5,7 +5,7 @@ import datetime
 import hashlib
 import json
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 HARD_RULES = ('OVER_TX_CAP', 'OVER_DAILY_CAP', 'FORBIDDEN_TOKEN', 'FORBIDDEN_RECIPIENT')
 SOFT_RULE = 'OUTSIDE_PURPOSE'
 RULES = HARD_RULES + (SOFT_RULE,)
@@ -19,6 +19,7 @@ ADDRESS_RE = re.compile('0x[0-9a-f]{40}')
 HASH_RE = re.compile('0x[0-9a-f]{64}')
 DIRECT_TRANSFER_SELECTORS = ('a9059cbb', '23b872dd')
 MIN_CONFIRMATIONS = 5
+MAX_TRANSFER_PAGES = 2
 MAX_BODY_BYTES = 3000000
 MAX_TOKENS = 8
 MAX_RECIPIENTS = 30
@@ -54,7 +55,7 @@ def explorer_url_ok(url, hosts) -> bool:
         port = parts.port
     except Exception:
         return False
-    return parts.scheme == 'https' and parts.hostname in hosts and (parts.netloc == parts.hostname) and (port is None) and parts.path.startswith('/api/v2/transactions/') and (not parts.fragment)
+    return parts.scheme == 'https' and parts.hostname in hosts and (parts.netloc == parts.hostname) and (port is None) and parts.path.startswith(('/api/v2/transactions/', '/api/v2/addresses/')) and (not parts.fragment)
 
 def pick_hosts(chain, wanted) -> list:
     known = CHAINS[chain]['hosts']
@@ -71,15 +72,20 @@ def pick_hosts(chain, wanted) -> list:
             out.append(host)
     return out
 
-def split_hashes(text) -> list:
+def split_hashes(text, starts=None) -> list:
     items = text if isinstance(text, (list, tuple)) else re.split('[\\s,]+', str(text))
     out = []
     for item in items:
         value = str(item).strip().lower()
         if not value:
             continue
+        start = ''
+        if starts is not None and '#' in value:
+            value, start = value.split('#', 1)
         if not HASH_RE.fullmatch(value):
             raise ValueError('not a transaction hash: ' + value[:80])
+        if start:
+            starts[value] = digits(start, 9)
         if value in out:
             raise ValueError('the same transaction is listed twice')
         out.append(value)
@@ -232,7 +238,7 @@ def parse_record(data, tx_hash, wallet, extra=None) -> dict:
         if overflow:
             if not isinstance(extra, dict) or not isinstance(extra.get('items'), list) or 'next_page_params' not in extra:
                 raise ValueError('token transfer page missing')
-            own = extra['items']
+            own = own + extra['items']
             complete = extra['next_page_params'] is None
     target = data.get('to')
     return {'hash': tx_hash, 'ok': ok, 'ts': parse_time(data['timestamp']), 'from': _hash_of(data.get('from')), 'to': _hash_of(target) if target is not None else '', 'native': str(digits(data.get('value'))), 'transfers': _transfers_from(own, tx_hash, wallet) if ok else [], 'selector': raw_input[2:10].lower() if len(raw_input) >= 10 else '', 'memo': read_memo(raw_input), 'complete': complete}
@@ -384,14 +390,44 @@ def fetch_json(url, hosts):
         raise ValueError('response too large')
     return json.loads(body.decode('utf-8'))
 
-def observe(hosts, tx_hash, wallet):
+def read_outflows(host, hosts, data, tx_hash, wallet, tokens, start) -> dict:
+    block = data['block_number']
+    if isinstance(block, bool) or not isinstance(block, int):
+        raise ValueError('no block number')
+    called = _hash_of(data['to']) if isinstance(data.get('to'), dict) else ''
+    wanted = [t for t in tokens if t != NATIVE]
+    direct = str(data['raw_input'])[2:10].lower() in DIRECT_TRANSFER_SELECTORS
+    if called and called not in wanted and direct and (_hash_of(data['from']) == wallet):
+        wanted.append(called)
+    base = 'https://' + host + '/api/v2/addresses/' + wallet + '/token-transfers?'
+    items = []
+    unread = {'start': start} if start is not None else None
+    for token in wanted:
+        cursor = {'block_number': block + 1, 'index': 0} if start is None else {'block_number': block, 'index': start + 1}
+        for _ in range(MAX_TRANSFER_PAGES):
+            query = [('type', 'ERC-20'), ('filter', 'from'), ('token', token), ('block_number', int(cursor['block_number'])), ('index', int(cursor['index']))]
+            page = fetch_json(base + urlencode(query), hosts)
+            older = [i for i in page['items'] if int(i['block_number']) < block]
+            items += [i for i in page['items'] if str(i['transaction_hash']).lower() == tx_hash]
+            cursor = page['next_page_params']
+            if older or cursor is None:
+                cursor = None
+                break
+        unread = unread or cursor
+    return {'items': items, 'next_page_params': unread}
+
+def observe(hosts, tx_hash, wallet, versions=None, start=None):
     for host in hosts:
         try:
             base = 'https://' + host + '/api/v2/transactions/' + tx_hash
             data = fetch_json(base, hosts)
             extra = None
             if isinstance(data, dict) and data.get('token_transfers_overflow') is True:
-                extra = fetch_json(base + '/token-transfers?type=ERC-20', hosts)
+                extra = {'items': [], 'next_page_params': {}}
+                version = version_at(versions, parse_time(data['timestamp'])) if versions else None
+                if version:
+                    tokens = [t['token'] for t in version['terms']['tokens']]
+                    extra = read_outflows(host, hosts, data, tx_hash, wallet, tokens, start)
             return (parse_record(data, tx_hash, wallet, extra), read_label(data), data)
         except Exception:
             continue
@@ -414,7 +450,7 @@ def judge_block(job) -> dict:
         records = []
         label = {}
         for tx_hash in job['batch']:
-            seen = observe(job['hosts'], tx_hash, job['ctx']['wallet'])
+            seen = observe(job['hosts'], tx_hash, job['ctx']['wallet'], job['ctx']['versions'], job['starts'].get(tx_hash))
             if seen is None:
                 return {'ok': False}
             records.append(seen[0])
@@ -828,7 +864,8 @@ class LeashBondTestnet(gl.Contract):
             self._need(caller not in (leash['operator'], leash['wallet']), 'the operator side cannot report itself')
             self._need(int(leash['bond']) > 0, 'no bond is left to claim')
             self._need(rule in RULES, 'unknown rule, use one of: ' + ', '.join(RULES))
-            hashes = self._valid(split_hashes, tx_hashes)
+            starts = {}
+            hashes = self._valid(split_hashes, tx_hashes, starts)
             late_ok = self._late_ok(leash, hashes, now)
             self._need(now <= self._coverage_end(leash) + self.REPORT_WINDOW or len(late_ok) == len(hashes), 'the report window is closed')
             most = self.MAX_DAILY_HASHES if rule == 'OVER_DAILY_CAP' else 1
@@ -842,7 +879,7 @@ class LeashBondTestnet(gl.Contract):
         except Exception as e:
             return self._bounce(e)
         report_id = 'r' + str(self._count('reports') + 1)
-        report = {'id': report_id, 'leash': leash['id'], 'title': leash['title'], 'status': 'FILED', 'reporter': caller, 'rule': rule, 'hashes': hashes, 'late_ok': late_ok, 'lock': lock, 'note': one_line(note, MAX_TEXT), 'stake': str(int(self.REPORT_STAKE)), 'filed_at': now, 'response_deadline': now + self.RESPONSE_WINDOW, 'judge_deadline': now + self.RESPONSE_WINDOW + self.JUDGE_TIMEOUT, 'response': '', 'responded_at': 0, 'records': [], 'attempts': 0, 'verdict': None, 'ruling': '', 'reason': '', 'ruled_at': 0, 'appeal_deadline': 0, 'appeal': None, 'outcome': '', 'outcome_rule': '', 'why': '', 'breach_txs': [], 'breach_version': 0, 'slashed': '0', 'reward': '0', 'closed_at': 0}
+        report = {'id': report_id, 'leash': leash['id'], 'title': leash['title'], 'status': 'FILED', 'reporter': caller, 'rule': rule, 'hashes': hashes, 'starts': starts, 'late_ok': late_ok, 'lock': lock, 'note': one_line(note, MAX_TEXT), 'stake': str(int(self.REPORT_STAKE)), 'filed_at': now, 'response_deadline': now + self.RESPONSE_WINDOW, 'judge_deadline': now + self.RESPONSE_WINDOW + self.JUDGE_TIMEOUT, 'response': '', 'responded_at': 0, 'records': [], 'attempts': 0, 'verdict': None, 'ruling': '', 'reason': '', 'ruled_at': 0, 'appeal_deadline': 0, 'appeal': None, 'outcome': '', 'outcome_rule': '', 'why': '', 'breach_txs': [], 'breach_version': 0, 'slashed': '0', 'reward': '0', 'closed_at': 0}
         if lock:
             self._set_mark(leash['id'], lock, report_id)
         leash['open_reports'] += 1
@@ -889,7 +926,7 @@ class LeashBondTestnet(gl.Contract):
         claims = {'reporter': report['note'], 'operator': report['response']}
         if appeal:
             claims['appellant'] = report['appeal']['statement']
-        return run_judge({'ctx': self._context(leash, report['hashes'], report['late_ok']), 'hosts': list(leash['hosts']), 'batch': batch, 'earlier': report['records'], 'last': done + len(batch) == len(report['hashes']), 'filed_at': report['filed_at'], 'purpose_question': purpose_question, 'claims': claims, 'appeal': appeal})
+        return run_judge({'ctx': self._context(leash, report['hashes'], report['late_ok']), 'hosts': list(leash['hosts']), 'batch': batch, 'earlier': report['records'], 'last': done + len(batch) == len(report['hashes']), 'filed_at': report['filed_at'], 'starts': report['starts'], 'purpose_question': purpose_question, 'claims': claims, 'appeal': appeal})
 
     @gl.public.write
     def judge_report(self, report_id: str) -> str:
@@ -1094,7 +1131,7 @@ class LeashBondTestnet(gl.Contract):
 
     @gl.public.view
     def get_config(self) -> str:
-        return json.dumps({'contract': type(self).__name__, 'chains': CHAINS, 'rules': list(RULES), 'default_slash': DEFAULT_SLASH, 'min_bond': str(int(self.MIN_BOND)), 'report_stake': str(int(self.REPORT_STAKE)), 'appeal_bond': str(int(self.APPEAL_BOND)), 'reward_cap': str(int(self.REWARD_CAP)), 'bind_window': self.BIND_WINDOW, 'version_delay': self.VERSION_DELAY, 'proposal_ttl': self.PROPOSAL_TTL, 'report_window': self.REPORT_WINDOW, 'response_window': self.RESPONSE_WINDOW, 'judge_timeout': self.JUDGE_TIMEOUT, 'appeal_window': self.APPEAL_WINDOW, 'exit_notice': self.EXIT_NOTICE, 'retry_window': self.RETRY_WINDOW, 'unbonding': self.UNBONDING, 'max_period': self.MAX_PERIOD, 'max_daily_hashes': self.MAX_DAILY_HASHES, 'batch': self.BATCH, 'max_versions': self.MAX_VERSIONS, 'min_confirmations': MIN_CONFIRMATIONS})
+        return json.dumps({'contract': type(self).__name__, 'chains': CHAINS, 'rules': list(RULES), 'default_slash': DEFAULT_SLASH, 'min_bond': str(int(self.MIN_BOND)), 'report_stake': str(int(self.REPORT_STAKE)), 'appeal_bond': str(int(self.APPEAL_BOND)), 'reward_cap': str(int(self.REWARD_CAP)), 'bind_window': self.BIND_WINDOW, 'version_delay': self.VERSION_DELAY, 'proposal_ttl': self.PROPOSAL_TTL, 'report_window': self.REPORT_WINDOW, 'response_window': self.RESPONSE_WINDOW, 'judge_timeout': self.JUDGE_TIMEOUT, 'appeal_window': self.APPEAL_WINDOW, 'exit_notice': self.EXIT_NOTICE, 'retry_window': self.RETRY_WINDOW, 'unbonding': self.UNBONDING, 'max_period': self.MAX_PERIOD, 'max_daily_hashes': self.MAX_DAILY_HASHES, 'batch': self.BATCH, 'max_versions': self.MAX_VERSIONS, 'min_confirmations': MIN_CONFIRMATIONS, 'transfer_pages': MAX_TRANSFER_PAGES})
 
     @gl.public.view
     def get_stats(self) -> str:
