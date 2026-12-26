@@ -63,6 +63,12 @@ What counts as spending:
 - a listed token, whenever it leaves the wallet. Its contract only moves funds on the owner's transaction, allowance or signature. `count_delegated: false` limits this to the wallet's own transactions;
 - an unlisted token, only on a direct call. Other movement is marked unproven and ends `INCONCLUSIVE`.
 
+### Crowded transactions
+
+A Blockscout transaction object lists only ten token transfers. When it says there are more, validators do not page through everything, because anyone can emit junk events. They ask the explorer for transfers **from the agent wallet**, **of one listed token**, newest first from that block, and keep the ones of this transaction (two pages of 50 per token). An unlisted token is asked for only if the agent called its transfer function directly.
+
+Junk of other tokens never shows up, so it can neither hide a payment nor slash anybody. Only empty transfers of a listed token can still crowd the list. A report may then point at the transfer that matters by writing `HASH#LOGINDEX`; the page does this by itself. A partial read can prove a breach. It never proves innocence, and without a breach it ends `INCONCLUSIVE`.
+
 Failed transactions, zero amounts, transfers to self and NFTs are ignored. Amounts are integers in base units everywhere.
 
 When several rules are broken the most expensive one is charged, once. A daily breach uses up only the smallest set of payments that proves it, and payments that already break a rule on their own are left for their own report. A transaction can be slashed or ratified once, under any rule.

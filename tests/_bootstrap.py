@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import unittest
+from urllib.parse import parse_qsl, urlsplit
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, "genlayer_stub"))
@@ -67,7 +68,7 @@ def tx_record(n, ts, frm=AGENT, to=SHOP, value=0, transfers=(), raw="0x", ok=Tru
               to_name=None, **extra):
     rec = {
         "hash": tx_id(n), "status": "ok" if ok else "error", "result": "success" if ok else "execution reverted",
-        "timestamp": iso(ts).replace("+00:00", ".000000Z"), "confirmations": confirmations, "value": str(value),
+        "block_number": 1000 + n, "timestamp": iso(ts).replace("+00:00", ".000000Z"), "confirmations": confirmations, "value": str(value),
         "from": party(frm), "to": party(to, name=to_name) if to else None, "raw_input": raw, "method": None,
         "token_transfers": [dict(t, transaction_hash=tx_id(n)) for t in transfers], "token_transfers_overflow": overflow,
     }
@@ -103,6 +104,7 @@ class World:
     def __init__(self):
         self.now = T0
         self.pages = {}
+        self._listing = []
         self.fetched = []
         self.prompts = []
         self.ruling = "UNCLEAR"
@@ -119,6 +121,8 @@ class World:
     def _serve(self, url):
         self.fetched.append(url)
         page = self.pages.get(url)
+        if page is None and "/addresses/" in url:
+            page = self._outflow_page(url)
         if isinstance(page, BaseException):
             raise page
         if page is None:
@@ -136,11 +140,32 @@ class World:
             raise value
         return value if isinstance(value, dict) or value is None else {"ruling": value, "reason": "Because of the facts."}
 
-    def show(self, record, host=HOST, extra=None):
+    def crowd(self, record, items, host=HOST):
+        """Serve the wallet's own token-transfer list the way Blockscout does:
+        filtered by sender and token, newest first, 50 per page, with a cursor
+        that stands just after the last item."""
+        items = [dict(i, transaction_hash=i.get("transaction_hash") or record["hash"], block_number=i.get("block_number", record["block_number"])) for i in items]
+        self._listing += items
+        self.show(record, host)
+        return record["hash"]
+
+    def _outflow_page(self, url):
+        parts = urlsplit(url)
+        q = dict(parse_qsl(parts.query))
+        wallet = parts.path.split("/")[4]
+        assert (q["type"], q["filter"]) == ("ERC-20", "from"), url
+        at = (int(q["block_number"]), int(q["index"]))
+        rows = [i for i in self._listing if i["from"]["hash"] == wallet and i["token"]["address_hash"] == q["token"]
+                and (i["block_number"], i["log_index"]) < at]
+        rows.sort(key=lambda i: (i["block_number"], i["log_index"]), reverse=True)
+        page, more = rows[:50], len(rows) > 50
+        last = page[-1] if page else None
+        return {"items": page, "next_page_params": {"index": last["log_index"], "filter": "from", "token": q["token"],
+                                                      "block_number": last["block_number"]} if more else None}
+
+    def show(self, record, host=HOST):
         base = "https://" + host + "/api/v2/transactions/" + record["hash"]
         self.pages[base] = record
-        if extra is not None:
-            self.pages[base + "/token-transfers?type=ERC-20"] = extra
         return record["hash"]
 
     def call(self, sender, name, *args, value=0):

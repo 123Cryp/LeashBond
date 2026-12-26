@@ -30,26 +30,26 @@ T3, T4 and T5 must fall on the same UTC day (03:30 to 03:30 in Tehran).
 | | | | **Send transfer T0, wait 20 seconds** | | | |
 | 6 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `prove_wallet` | `l1`<br>`T0_HASH` | 0 | ERROR: only the operator can prove the wallet |
 | 7 | operator | `0x8EDC6794937Ed1DC6476f88A51f1cC52b4fC571C` | `prove_wallet` | `l1`<br>`T0_HASH` | 0 | ACTIVE |
-| | | | **Send transfers T1 to T6, wait 20 seconds. Finish rows up to 18 within 40 minutes** | | | |
+| | | | **Send transfers T1 to T6, wait 20 seconds. Do each group without a pause: a report can be answered for 3 minutes, a ruling can be appealed for 5. Finish rows up to 18 within 40 minutes** | | | |
 | 8 | operator | `0x8EDC6794937Ed1DC6476f88A51f1cC52b4fC571C` | `file_report` | `l1`<br>`OVER_TX_CAP`<br>`T1_HASH`<br>`test` | 1 | ok false, the operator side cannot report itself; 1 GEN credited back |
 | 9 | reporter | `0x99E48bA122EF86cC09315969fB09FF2e93c0A514` | `file_report` | `l1`<br>`OVER_TX_CAP`<br>`T1_HASH`<br>`Over the cap` | 1 | ok true, r1 |
-| 10 | second reporter | `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E` | `file_report` | `l1`<br>`FORBIDDEN_TOKEN`<br>`T1_HASH`<br>`Same payment` | 1 | ok false, already under report; 1 GEN credited back |
-| 11 | second reporter | `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E` | `file_report` | `l1`<br>`FORBIDDEN_TOKEN`<br>`T3_HASH`<br>`False claim` | 1 | ok true, r2 |
-| 12 | reporter | `0x99E48bA122EF86cC09315969fB09FF2e93c0A514` | `file_report` | `l1`<br>`OUTSIDE_PURPOSE`<br>`T2_HASH`<br>`Casino is not travel` | 1 | ok true, r3 |
-| 13 | second reporter | `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E` | `file_report` | `l1`<br>`FORBIDDEN_RECIPIENT`<br>`T6_HASH`<br>`Not on the list` | 1 | ok true, r4 |
-| 14 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_report` | `r1` | 0 | ERROR: the response window is still open |
-| 15 | operator | `0x8EDC6794937Ed1DC6476f88A51f1cC52b4fC571C` | `respond` | `r1`<br>`The fare went up while paying.` | 0 | RESPONDED |
+| 10 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_report` | `r1` | 0 | ERROR: the response window is still open |
+| 11 | operator | `0x8EDC6794937Ed1DC6476f88A51f1cC52b4fC571C` | `respond` | `r1`<br>`The fare went up while paying.` | 0 | RESPONDED |
+| 12 | second reporter | `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E` | `file_report` | `l1`<br>`FORBIDDEN_TOKEN`<br>`T1_HASH`<br>`Same payment` | 1 | ok false, already under report; 1 GEN credited back |
+| 13 | second reporter | `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E` | `file_report` | `l1`<br>`FORBIDDEN_TOKEN`<br>`T3_HASH`<br>`False claim` | 1 | ok true, r2 |
+| 14 | reporter | `0x99E48bA122EF86cC09315969fB09FF2e93c0A514` | `file_report` | `l1`<br>`OUTSIDE_PURPOSE`<br>`T2_HASH`<br>`Casino is not travel` | 1 | ok true, r3 |
+| 15 | second reporter | `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E` | `file_report` | `l1`<br>`FORBIDDEN_RECIPIENT`<br>`T6_HASH`<br>`Not on the list` | 1 | ok true, r4 |
 | 16 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `ratify` | `r4` | 0 | ERROR: only the principal can ratify |
 | 17 | principal | `0xBD767E1958928ff1CAaE1218dbCb4b2f2ada35F6` | `ratify` | `r4` | 0 | RATIFIED |
 | 18 | second reporter | `0xaCd8005C272258a67A41A4e926398ABfFEc6dC9E` | `file_report` | `l1`<br>`OVER_DAILY_CAP`<br>`T3_HASH,T4_HASH,T5_HASH`<br>`Three payments, one day` | 1 | ok true, r5 |
-| | | | **Wait 4 minutes** | | | |
+| | | | **Wait 4 minutes after the last report** | | | |
 | 19 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_report` | `r1` | 0 | BREACH_HARD |
 | 20 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_report` | `r2` | 0 | COMPLIANT |
 | 21 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_report` | `r3` | 0 | RULED: OUTSIDE_PURPOSE (the model decides; another ruling is possible) |
-| 22 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_report` | `r5` | 0 | BREACH_HARD |
-| 23 | reporter | `0x99E48bA122EF86cC09315969fB09FF2e93c0A514` | `appeal` | `r3`<br>`I disagree` | 2 | ok false, this ruling does not go against you; 2 GEN credited back |
-| 24 | operator | `0x8EDC6794937Ed1DC6476f88A51f1cC52b4fC571C` | `appeal` | `r3`<br>`It was a hotel bar bill.` | 2 | ok true |
-| 25 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_appeal` | `r3` | 0 | BREACH_SOFT |
+| 22 | reporter | `0x99E48bA122EF86cC09315969fB09FF2e93c0A514` | `appeal` | `r3`<br>`I disagree` | 2 | ok false, this ruling does not go against you; 2 GEN credited back |
+| 23 | operator | `0x8EDC6794937Ed1DC6476f88A51f1cC52b4fC571C` | `appeal` | `r3`<br>`It was a hotel bar bill.` | 2 | ok true |
+| 24 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_appeal` | `r3` | 0 | BREACH_SOFT |
+| 25 | outsider | `0xbb3d6C89CdA2bE77546B3ecBa538a0d92a928450` | `judge_report` | `r5` | 0 | BREACH_HARD |
 | 26 | principal | `0xBD767E1958928ff1CAaE1218dbCb4b2f2ada35F6` | `propose_amendment` | `l1`<br>`{"tokens":[{"token":"native","symbol":"ETH","decimals":"18","tx_cap":"200000000000000","daily_cap":"400000000000000"}],"recipients":["0xBD767E1958928ff1CAaE1218dbCb4b2f2ada35F6","0x99E48bA122EF86cC09315969fB09FF2e93c0A514"],"ends_at":"2027-06-30T00:00:00Z","purpose":"Only flights, hotels and trains for company trips."}` | 0 | 16 characters, copy them as FINGERPRINT |
 | 27 | principal | `0xBD767E1958928ff1CAaE1218dbCb4b2f2ada35F6` | `accept_amendment` | `l1`<br>`FINGERPRINT` | 0 | ERROR: the other side has no open proposal |
 | 28 | operator | `0x8EDC6794937Ed1DC6476f88A51f1cC52b4fC571C` | `accept_amendment` | `l1`<br>`FINGERPRINT` | 0 | version 2 |

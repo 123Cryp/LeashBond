@@ -124,11 +124,11 @@ class Consensus(Case):
         with self.assertRaises(sdk.Undetermined):
             self.w.call(OPERATOR, "prove_wallet", i, h)
 
-    def test_overflow_page_is_fetched_from_the_same_host(self):
+    def test_crowded_transaction_is_read_from_the_same_host(self):
         rec = erc20(1, self.w.now, amount=501)
-        page = {"items": rec["token_transfers"], "next_page_params": None}
+        moved = rec["token_transfers"]
         rec.update(token_transfers=[], token_transfers_overflow=True)
-        r = self.w.filed(self.i, "OVER_TX_CAP", [self.w.show(rec, extra=page)])
+        r = self.w.filed(self.i, "OVER_TX_CAP", [self.w.crowd(rec, moved)])
         self.assertEqual(self.w.judge(r), "BREACH_HARD")
         self.assertTrue(all(u.startswith("https://" + HOST + "/") for u in self.w.fetched))
 

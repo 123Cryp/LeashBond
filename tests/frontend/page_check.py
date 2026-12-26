@@ -119,7 +119,9 @@ class Page:
                 out = {"error": str(e)}
             return route.fulfill(body=json.dumps(out), content_type="application/json", headers=cors)
         if "blockscout.com" in url:
-            if "/addresses/" in url:
+            if "/token-transfers?" in url and "block_number=" in url:
+                body, status = self.w._outflow_page(url), 200
+            elif "/addresses/" in url:
                 items = [r for r in self.w.pages.values() if isinstance(r, dict) and "hash" in r and r["from"]["hash"] in url]
                 body, status = {"items": items if "/transactions?" in url else [], "next_page_params": None}, 200
             else:
@@ -247,6 +249,20 @@ def main():
         op.p.click("text=Verify wallet")
         op.p.wait_for_selector("text=Keep the agent inside the rules")
 
+        # A payment buried between empty transfers: the page finds it and points the report at it.
+        wall = lambda first: [b.token_transfer(b.AGENT, b.MULE, 0, index=first + k) for k in range(300)]  # noqa: E731
+        items = wall(0) + [b.token_transfer(b.AGENT, b.SHOP, 60000000, index=400)] + wall(500)
+        buried = w.crowd(b.tx_record(31, w.now, to=b.ROUTER, transfers=items[:10], overflow=True), items)
+        crowd = Page(browser, w, 390).open("check/" + ids["one"]).login(b.REPORTER)
+        crowd.p.fill("textarea", buried)
+        crowd.p.click("text=Check payment")
+        crowd.p.click("text=Report and stake 1 GEN")
+        crowd.p.click("text=Stake 1 GEN and report")
+        crowd.p.wait_for_selector("text=Waiting for answers")
+        filed = w.view("get_report", w.view("list_reports", 0, 1)["items"][0]["id"])
+        assert filed["starts"] == {buried: 400}, filed["starts"]
+        assert not crowd.errors, crowd.errors
+
         # The agent wallet sends a payment with a memo from the page.
         op.p.evaluate("""a => { window.ethereum = { request: async (q) => { if (q.method === 'eth_requestAccounts') return [a];
           if (q.method === 'eth_chainId') return '0x14a34'; window.__sent = q.params[0]; return '0x' + 'ab'.repeat(32); } } }""", b.who(0xA4))
@@ -297,7 +313,7 @@ def main():
         for x in (page, ratify, op, racer, new):
             assert not x.errors, x.errors
         Page(browser, w, 390).open("explore").p.fill("input[type=search]", "cloud")
-        print("flows passed: check, report, refund, ratify, appeal, bond, proof, refusal, low balance, rejection, create, propose")
+        print("flows passed: check, report, refund, ratify, appeal, bond, proof, refusal, low balance, rejection, create, propose, test payment, buried payment")
         browser.close()
 
 

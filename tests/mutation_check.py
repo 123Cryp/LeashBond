@@ -50,6 +50,11 @@ MUTANTS = [
     ("timeout gives no second chance", 'str(now + self.RETRY_WINDOW))', '"0")'),
     ("withdraw does not clear the credit", "self.credits[caller] = u256(0)", "pass"),
     ("half-read token list treated as whole", 'complete = extra["next_page_params"] is None', "complete = True"),
+    ("unread transfers treated as read", "        unread = unread or cursor\n", ""),
+    ("pointed report treated as a full read", 'unread = {"start": start} if start is not None else None', "unread = None"),
+    ("pointer ignored", 'job["starts"].get(tx_hash))', "None)"),
+    ("transfers of other transactions mixed in", ' if str(i["transaction_hash"]).lower() == tx_hash]', "]"),
+    ("crowded direct transfer of an unlisted token missed", "        wanted.append(called)\n", "        pass\n"),
     ("only the named rule is checked", 'for rule in row["failed"]:', 'for rule in row["failed"][:0]:'),
 ]
 
